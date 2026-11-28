@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { launch } = require('./browser');
+const BASE = process.env.SIRAH_BASE_URL || 'http://localhost:8765';
 const dir = process.argv[2] || '/tmp/sirah-endings';
 const query = process.argv[3] || '?photo=0&q=low';
 mkdirSync(dir, { recursive: true });
@@ -14,7 +15,7 @@ mkdirSync(dir, { recursive: true });
     page.setDefaultTimeout(180000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(`http://localhost:8765/index.html${query}`);
+    await page.goto(`${BASE}/index.html${query}`);
     await page.evaluate(() => {
       window.FIXEDRES = 1;
       // Run simulation deterministically, and render only the checkpoints.

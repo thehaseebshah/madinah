@@ -160,3 +160,13 @@ node tools/qa/station-shots.js /tmp/sirah-shots domes,rawdah,city
 Create the station-shot output directory first. The QA scripts use Playwright's Chromium, fall back to `/usr/bin/chromium`, or accept `CHROMIUM_PATH=/path/to/chromium`.
 
 The ending check steers the full Night Journey and starts Hira at its summit checkpoint; it checks both endings and replay, not Hira's complete climb. See [the continuation QA notes](docs/QA-2026-11-28.md) for verification limits and remaining work.
+
+### A smoother visit
+
+Open **Your visit** on the home screen or map, or the sliders button in a station. **Auto** balances scenery and speed; **Smooth** uses lighter scenery, smaller shadows and fewer effects; **Detail** keeps the richest lighting. Changing detail restarts the current activity, while completed stations stay saved. `?q=low` selects Smooth and `?q=high` selects Detail.
+
+Entrance films play once per station by default. Replay one from Your visit, choose to see them every time, or go straight to the activity. The home screen remembers your last station on this device; resuming starts that activity again. Narration language is remembered too. Activities pause while options or sources are open, and when the tab is hidden.
+
+The map now names each station's activity, and the control hints use more readable type. The terrain's walking surface stays the same across quality settings, including Hira's narrow ledges.
+
+Additional checks: `tools/qa/rendering.js` covers stable walking surfaces, texture reuse, scenery bounds, late asset disposal and adaptive resolution. `tools/qa/visit-experience.js` covers preferences, pause, replay and resume. `tools/qa/performance.js` measures three fixed views with a GPU readback after each render; compare its counts and timings on the same device. Set `SIRAH_BASE_URL` to use a server other than `http://localhost:8765` for any QA tool.

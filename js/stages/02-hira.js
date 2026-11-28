@@ -158,7 +158,7 @@
       const NEAR = { cx: 0, cz: 20, size: 600 };
       const inNear = (x, z) => Math.abs(x - NEAR.cx) < NEAR.size / 2 - 1 && Math.abs(z - NEAR.cz) < NEAR.size / 2 - 1;
       const terr = { photo: { ground: 'dry_ground_rocks', rock: 'rock_boulder_dry', normal: 1.2 }, rock: [0.6, 0.85], colors: { low: '#9a8a78', high: '#8c7c6c', rock: '#7a6e66', dark: '#4e4440' }, tex: 'gravel', rockTex: 'granite' };
-      const near = nearT(w, Object.assign({ size: NEAR.size, seg: 300, cx: NEAR.cx, cz: NEAR.cz, height, rep: 0.22, rockRep: 0.07 }, terr));
+      const near = nearT(w, Object.assign({ size: NEAR.size, seg: 300, fixedResolution: true, cx: NEAR.cx, cz: NEAR.cz, height, rep: 0.22, rockRep: 0.07 }, terr));
       const farH = (x, z) => {
         const dx = Math.max(0, Math.abs(x - NEAR.cx) - NEAR.size / 2), dz = Math.max(0, Math.abs(z - NEAR.cz) - NEAR.size / 2);
         const inX = NEAR.size / 2 - Math.abs(x - NEAR.cx), inZ = NEAR.size / 2 - Math.abs(z - NEAR.cz);

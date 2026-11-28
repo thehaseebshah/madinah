@@ -91,6 +91,7 @@
       E.env = makeEnv(E.cur);
       E.env.bus.fadeIn(3);
       try { E.cur.enter(E.env); } catch (e) { console.error(e); }
+      if (window.EXPERIENCE) EXPERIENCE.remember(E.idOf(E.cur));
       populateHud(E.cur, i);
       if (E.completed.has(E.idOf(E.cur))) { E.env.done = true; $('btn-next').classList.add('ready'); }
     };
@@ -112,6 +113,10 @@
     const list = E.worldIdx(E.world), k = list.indexOf(E.index);
     if (k === list.length - 1) { showFinale(); return; }
     E.go(list[k + 1]);
+  };
+  E.restart = function () {
+    if (E.cur) { const index = E.index; E.busy = false; E.index = -1; E.go(index); }
+    else if (window.ATLAS?.open) { E.busy = false; E.showMap(E.world); }
   };
   E.prev = function () {
     if (E.busy || !E.cur) return;
@@ -158,6 +163,7 @@
   /* ---------- HUD ---------- */
   let tcTimer = 0, hintTimer = 0, storyTimer = 0, storyPinned = false, voiceTimer = 0;
   function populateHud(s, i) {
+    const hasFilm = !!(s.w && (s.w.filmS || s.w.cine));
     const list = E.worldIdx(E.world), n = list.indexOf(i), wname = E.world === 'makkah' ? 'Makkah' : 'Madinah';
     $('sid-num').textContent = `${wname} \u00b7 ${ROMAN[n]} / ${ROMAN[list.length - 1]}`;
     $('sid-ar').textContent = s.arabic;
@@ -177,20 +183,21 @@
     const tc = $('titlecard');
     tc.classList.remove('show'); void tc.offsetWidth; if (!s.film) tc.classList.add('show');
     clearTimeout(tcTimer); clearTimeout(hintTimer);
-    tcTimer = setTimeout(() => { tc.classList.remove('show'); $('story').style.opacity = 1; }, 4200);
-    if (window.NARRATOR) { NARRATOR.stop(); clearTimeout(voiceTimer); voiceTimer = afterFilm(s, () => { NARRATOR.play(s.id || s.key); if (NARRATOR.lang !== 'off' && !storyPinned) { $('story').classList.add('collapsed'); $('story-toggle').setAttribute('aria-expanded', 'false'); } }, 3600); }
+    tcTimer = setTimeout(() => { tc.classList.remove('show'); $('story').style.opacity = 1; }, hasFilm ? 4200 : 650);
+    if (window.NARRATOR) { NARRATOR.stop(); clearTimeout(voiceTimer); voiceTimer = afterFilm(s, () => { NARRATOR.play(s.id || s.key); if (NARRATOR.lang !== 'off' && !storyPinned) { $('story').classList.add('collapsed'); $('story-toggle').setAttribute('aria-expanded', 'false'); } }, hasFilm ? 3600 : 700); }
     clearTimeout(storyTimer);
-    if (!storyPinned) { $('story').classList.remove('collapsed'); $('story-toggle').setAttribute('aria-expanded', 'true'); }
+    if (!storyPinned) { $('story').classList.toggle('collapsed', !hasFilm); $('story-toggle').setAttribute('aria-expanded', hasFilm ? 'true' : 'false'); }
     if (E.h < 640 || E.w < 520) { $('story').classList.add('collapsed'); $('story-toggle').setAttribute('aria-expanded', 'false'); }
     storyTimer = setTimeout(() => { if (!storyPinned) { $('story').classList.add('collapsed'); $('story-toggle').setAttribute('aria-expanded', 'false'); } }, 22000);
     const coarse = matchMedia('(pointer: coarse)').matches;
-    hintTimer = afterFilm(s, () => { if (E.env && E.env.stage === s) E.env.hint((coarse && s.hintTouch) || s.hint); }, 4800);
+    hintTimer = afterFilm(s, () => { if (E.env && E.env.stage === s) E.env.hint((coarse && s.hintTouch) || s.hint); }, hasFilm ? 4800 : 500);
   }
 
   // run fn once the station's entrance film (if any) has finished, at least `ms` after arrival
   function afterFilm(s, fn, ms) {
     return setTimeout(function check() {
       if (E.cur !== s) return;
+      if (document.hidden || window.EXPERIENCE?.isOpen || window.SOURCES?.isOpen) { setTimeout(check, 250); return; }
       if (s.w && (s.w.filmS || s.w.cine)) { s._waited = true; setTimeout(check, 400); return; }
       if (s._waited && !s._grace) { s._grace = true; setTimeout(check, 900); return; }
       s._waited = s._grace = false;
@@ -251,19 +258,26 @@
       requestAnimationFrame(tick);
     }
     return {
-      close(f) { state = 'closing'; dur = 1.0; t0 = performance.now(); cb = f; if (E.env) SND.swell(E.env.bus, { f0: 200, f1: 900, dur: 1.4, gain: 0.05 }); requestAnimationFrame(tick); },
-      open(f) { state = 'opening'; dur = 1.6; t0 = performance.now(); cb = f; requestAnimationFrame(tick); },
+      close(f) { state = 'closing'; dur = 0.25; t0 = performance.now(); cb = f; if (E.env) SND.swell(E.env.bus, { f0: 200, f1: 900, dur: 1.4, gain: 0.05 }); requestAnimationFrame(tick); },
+      open(f) { state = 'opening'; dur = 0.55; t0 = performance.now(); cb = f; requestAnimationFrame(tick); },
     };
   })();
 
   /* ---------- frame loop ---------- */
   let last = performance.now();
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const elapsed = Math.max(0, Math.min(0.2, (now - last) / 1000)); last = now;
+    const paused = document.hidden || window.EXPERIENCE?.isOpen || window.SOURCES?.isOpen;
+    const dt = paused ? 0 : elapsed;
     E.t += dt;
-    if (E.cur && E.env) {
-      E.env.time += dt;
-      try { E.cur.update && E.cur.update(E.env, dt); E.cur.render && E.cur.render(E.env); } catch (e) { console.error(e); }
+    if (E.cur && E.env && !paused) {
+      // Small physics steps preserve normal travel speed on a slower display.
+      // A single clamped 50ms update made the whole game run in slow motion.
+      const steps = Math.max(1, Math.ceil(dt / 0.05)), step = dt / steps;
+      try {
+        for (let i = 0; i < steps; i++) { E.env.time += step; E.cur.update && E.cur.update(E.env, step); }
+        E.cur.render && E.cur.render(E.env);
+      } catch (e) { console.error(e); }
     }
     E.pointer.vx *= 0.85; E.pointer.vy *= 0.85;
     // a gently lagging pointer offset in [-1, 1]: 2D stations use it for depth parallax
@@ -289,6 +303,7 @@
     host.addEventListener('wheel', e => { E.cur && E.cur.wheel && E.cur.wheel(E.env, e.deltaY, e); }, { passive: true });
 
     addEventListener('keydown', e => {
+      if (window.EXPERIENCE?.isOpen || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
       if ($('hud').hidden || (window.SOURCES && SOURCES.isOpen)) return;
       const cap = E.cur && E.cur.captureKeys;
       if (cap && /^(Arrow|w$|a$|s$|d$|W$|A$|S$|D$| $|Shift)/.test(e.key)) { e.preventDefault(); E.cur.key && E.cur.key(E.env, e); return; }
@@ -349,6 +364,7 @@
     NARRATOR.cycle(); showVoice();
     if (NARRATOR.lang === 'off') NARRATOR.stop(); else if (E.cur) NARRATOR.play(E.cur.id || E.cur.key);
   }
+  E.showVoice = showVoice;
 
   function toggleSound() {
     SND.init();

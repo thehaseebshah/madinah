@@ -48,8 +48,9 @@ void main(){
   function create(env, o) {
     o = o || {};
     const canvas = env.canvas3d();
-    const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(env.dpr, o.pixelRatio || 1.5));
+    const profile = window.EXPERIENCE ? EXPERIENCE.profile() : { name: 'detail', quality: 1, pixelRatio: 1.5, shadowSize: 2048, post: 2 };
+    const renderer = new T.WebGLRenderer({ canvas, antialias: profile.post === 2, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(env.dpr, o.pixelRatio || profile.pixelRatio));
     renderer.setSize(env.w, env.h, false);
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -72,7 +73,8 @@ void main(){
     };
     w.y = w.ground(w.pos.x, w.pos.z);
     // 1 on a desktop, lower on phones and small machines: scatter counts and shadow sizes scale with it
-    w.quality = /[?&]q=low/.test(location.search) ? 0.5 : (matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4) ? 0.55 : 1;
+    w.profile = profile;
+    w.quality = profile.quality;
     w.ticks = [];
     w.tick = fn => { w.ticks.push(fn); return fn; };
 
@@ -132,7 +134,7 @@ void main(){
       <div class="w-quest" aria-live="polite"><p class="wq-kicker">Activity</p><p class="wq-title"></p><p class="wq-step"></p><div class="wq-bar"><i></i></div><p class="wq-disc"></p></div>
       <div class="w-done" aria-live="assertive"><p class="wd-kicker">Activity complete</p><p class="wd-title"></p></div>
       <div class="w-bars" aria-hidden="true"><i></i><i></i></div>
-      <p class="w-skip">Press any key to skip</p>
+      <button class="w-skip" type="button">Skip film <span aria-hidden="true">→</span></button>
       <div class="w-fade" aria-hidden="true"></div>
       <div class="w-titlecard" aria-hidden="true"><p class="wt-ar" lang="ar" dir="rtl"></p><h2 class="wt-en"></h2><p class="wt-era"></p></div>
       <p class="w-sub" aria-live="polite"><span class="ws-en"></span><span class="ws-ar" lang="ar" dir="rtl"></span></p>
@@ -250,6 +252,7 @@ void main(){
       camera.fov = o.fov || 68; camera.updateProjectionMatrix();
       layer.classList.remove('film'); document.body.classList.remove('filming');
       endCinematic();
+      if (window.EXPERIENCE) EXPERIENCE.sawFilm(env.stage.id);
     }
     const ez = { inout: U.ease, linear: x => x, in: x => x * x * x, out: U.easeOut, glide: x => x * x * (3 - 2 * x) };
     function filmStep(dt) {
@@ -281,6 +284,7 @@ void main(){
       if (F.t >= s.dur) nextShot();
     }
     w.skipFilm = () => { if (w.filmS) endFilm(true); };
+    layer.querySelector('.w-skip').addEventListener('click', e => { e.stopPropagation(); if (w.filmS) w.skipFilm(); else w.skipCinematic(); });
 
     /* ---------- discoveries: optional places to find across a large scene ---------- */
     const Dsc = { list: [], found: 0 };
@@ -467,7 +471,8 @@ void main(){
     /* A sun or moon whose shadow camera travels with the walker: crisp shadows nearby at any scene size. */
     w.followShadow = (light, size, mapSize) => {
       light.castShadow = true; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-      light.shadow.mapSize.set(mapSize || 2048, mapSize || 2048);
+      const resolution = Math.min(mapSize || 2048, profile.shadowSize);
+      light.shadow.mapSize.set(resolution, resolution);
       const c = light.shadow.camera; c.left = c.bottom = -size; c.right = c.top = size; c.near = 0.5; c.far = size * 6; c.updateProjectionMatrix();
       light.shadow.bias = -0.0006; light.shadow.normalBias = 0.04;
       const off = light.position.clone().normalize().multiplyScalar(size * 2.5);
@@ -605,20 +610,25 @@ void main(){
       } else { w.ui.prompt.classList.remove('show'); w.ui.ebtn.classList.remove('show'); }
     };
     // the sky dome travels with the camera, so high cinematic shots never leave it
-    const maxPR = Math.min(env.dpr, o.pixelRatio || 1.5);
-    let pr = maxPR, frames = 0, acc = 0, lastT = 0, cool = 0;
+    const maxPR = Math.min(env.dpr, o.pixelRatio || profile.pixelRatio);
+    let pr = maxPR, frames = 0, acc = 0, lastT = 0, cool = 0, lastShadow = 0;
     w.render = () => {
       if (w.skyMesh) w.skyMesh.position.copy(camera.position);
+      renderer.shadowMap.autoUpdate = false;
+      if (w.time - lastShadow > (profile.name === 'detail' ? 0 : 0.1) || !lastShadow) {
+        renderer.shadowMap.needsUpdate = true; lastShadow = w.time || 0.001;
+      }
       if (w._post && w._post.enabled) w._post.render(); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
       // adaptive resolution: hold the frame rate by trading pixels when a scene is heavy
       const now = performance.now();
       if (lastT && !window.FIXEDRES) {
-        acc += Math.min(now - lastT, 100); frames++;
-        if (frames >= 45 && now > cool) {
+        acc += now - lastT; frames++;
+        // React within a few slow frames instead of waiting 45 of them.
+        if ((frames >= 8 || acc > 800) && now > cool) {
           const ms = acc / frames; frames = 0; acc = 0;
           let np = pr;
-          if (ms > 30 && pr > 0.6) np = Math.max(0.6, pr - 0.15); else if (ms < 17 && pr < maxPR) np = Math.min(maxPR, pr + 0.1);
-          if (np !== pr) { pr = np; renderer.setPixelRatio(pr); renderer.setSize(env.w, env.h, false); w._post && w._post.resize(); cool = now + 1500; }
+          if (ms > 35 && pr > 0.5) np = Math.max(0.5, pr * (ms > 80 ? 0.65 : 0.85)); else if (ms < 18 && pr < maxPR) np = Math.min(maxPR, pr + 0.05);
+          if (np !== pr) { const reducing = np < pr; pr = np; renderer.setPixelRatio(pr); renderer.setSize(env.w, env.h, false); w._post && w._post.resize(); cool = now + (reducing ? 600 : 2500); }
         }
       }
       lastT = now;
@@ -666,7 +676,10 @@ void main(){
       enter.call(this, env);
       if (this.w && !this.w.cine && this.cinematic !== false) {
         // a station may script its own entrance as a list of camera shots
-        if (this.film) this.w.film(this.film(env, this.w), Object.assign({ title: this.title, arabic: this.arabic, era: this.era }, this.filmOpts || {}));
+        if (this.film) {
+          this.w.film(this.film(env, this.w), Object.assign({ title: this.title, arabic: this.arabic, era: this.era }, this.filmOpts || {}));
+          if (window.EXPERIENCE && !EXPERIENCE.shouldPlayFilm(this.id)) this.w.skipFilm();
+        }
         else if (this.shots) this.w.cinematic(this.shots(env, this.w).map(([p, l]) => ({ p, l })), this.shotDur || 9.5);
         else this.w.autoCinematic(this.intro || {});
       }

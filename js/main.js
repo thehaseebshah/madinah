@@ -16,6 +16,7 @@
 
   function draw(t) {
     if (!running) return;
+    if (document.hidden || window.EXPERIENCE?.isOpen) { requestAnimationFrame(draw); return; }
     t /= 1000;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -40,17 +41,31 @@
   function leaveIntro() {
     SND.init();
     intro.classList.add('gone');
-    setTimeout(() => { running = false; }, 1700);
+    setTimeout(() => { running = false; }, 600);
   }
   ENGINE.onHome = () => {
     if (window.ATLAS) ATLAS.hide();
     document.getElementById('hud').hidden = true;
     intro.classList.remove('gone');
+    refreshResume();
     if (!running) { running = true; requestAnimationFrame(draw); }
   };
 
   const ids = () => SIRAH.stations.map(s => s.id);
   const startAtId = id => { leaveIntro(); const go = () => ENGINE.start(ENGINE.indexOf(id)); ENGINE.boot(); go(); };
+  function refreshResume() {
+    const id = window.EXPERIENCE?.lastStation(), station = ENGINE.byId(id);
+    const button = document.getElementById('resume-visit');
+    button.hidden = !station;
+    if (station) {
+      document.getElementById('resume-title').textContent = station.title;
+      document.getElementById('resume-progress').textContent = `${ENGINE.completed.size} of 24 stations complete · activity starts from the beginning`;
+    }
+  }
+  refreshResume();
+  document.getElementById('resume-visit').addEventListener('click', () => {
+    const id = window.EXPERIENCE?.lastStation(); if (ENGINE.byId(id)) startAtId(id);
+  });
 
   document.getElementById('go-makkah').addEventListener('click', () => { leaveIntro(); ENGINE.openMap('makkah'); });
   document.getElementById('go-madinah').addEventListener('click', () => { leaveIntro(); ENGINE.openMap('madinah'); });

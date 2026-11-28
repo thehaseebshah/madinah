@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { launch } = require('./browser');
+const BASE = process.env.SIRAH_BASE_URL || 'http://localhost:8765';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DIR = process.argv[2] || '/tmp/sirah-regression', query = process.argv[3] || '';
 const mapsOnly = process.argv.includes('--maps-only');
@@ -13,8 +14,8 @@ mkdirSync(DIR, { recursive: true });
     const errors = [], missing = [];
     p.on('pageerror', e => errors.push(e.message));
     p.on('console', m => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) errors.push(m.text()); });
-    p.on('response', r => { if (r.status() >= 400 && r.url().startsWith('http://localhost:8765/') && !r.url().endsWith('/favicon.ico')) missing.push(`${r.status()} ${r.url()}`); });
-    await p.goto(`http://localhost:8765/index.html${query}`);
+    p.on('response', r => { if (r.status() >= 400 && r.url().startsWith(BASE + '/') && !r.url().endsWith('/favicon.ico')) missing.push(`${r.status()} ${r.url()}`); });
+    await p.goto(`${BASE}/index.html${query}`);
     const n = await p.evaluate(() => {
       window.FIXEDRES = 1;
       ENGINE.stages.forEach(s => { s._testUpdate = s.update; s._testRender = s.render; s.update = () => {}; s.render = () => {}; });
