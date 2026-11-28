@@ -7,6 +7,7 @@
   const settings = {
     quality: ['auto', 'smooth', 'detail'].includes(saved.quality) ? saved.quality : 'auto',
     films: ['first', 'always', 'skip'].includes(saved.films) ? saved.films : 'first',
+    immersive: saved.immersive !== false,
   };
   const seenData = read('sirah.films', []);
   const seen = new Set((Array.isArray(seenData) ? seenData : []).filter(id => typeof id === 'string'));
@@ -39,6 +40,9 @@
     <label for="visit-quality">Visual detail</label>
     <select id="visit-quality"><option value="auto">Auto · a balance of detail and speed</option><option value="smooth">Smooth · lighter scenery and effects</option><option value="detail">Detail · richest scenery and lighting</option></select>
     <p class="options-note">Try Smooth if movement feels slow. Changing visual detail restarts the current station; completed stations stay saved.</p>
+    <label for="visit-guides">On-screen guides</label>
+    <select id="visit-guides"><option value="quiet">Immersive · show guides when needed</option><option value="visible">Always visible</option></select>
+    <p class="options-note">Guides settle away after a few moments. Tap Show guides or press G to bring them back. Captions and touch controls stay visible.</p>
     <label for="visit-films">Entrance films</label>
     <select id="visit-films"><option value="first">On my first visit to each station</option><option value="always">On every visit</option><option value="skip">Take me straight to the activity</option></select>
     <label for="visit-voice">Spoken guide</label>
@@ -55,6 +59,7 @@
     try { if (document.pointerLockElement) document.exitPointerLock(); } catch (_) {}
     document.getElementById('visit-quality').value = settings.quality;
     document.getElementById('visit-films').value = settings.films;
+    document.getElementById('visit-guides').value = settings.immersive ? 'quiet' : 'visible';
     document.getElementById('visit-voice').value = window.NARRATOR?.lang || 'en';
     const current = window.ENGINE?.cur;
     document.getElementById('visit-controls').textContent = current ? current.hint : 'Choose a city, then a station. You can return to the map at any time.';
@@ -75,6 +80,8 @@
     const quality = document.getElementById('visit-quality').value;
     const restart = quality !== settings.quality;
     settings.quality = quality; settings.films = document.getElementById('visit-films').value;
+    settings.immersive = document.getElementById('visit-guides').value === 'quiet';
+    window.ENGINE?.cur?.w?.immersion?.update();
     write('sirah.preferences', settings);
     const language = document.getElementById('visit-voice').value;
     if (window.NARRATOR && language !== NARRATOR.lang) {

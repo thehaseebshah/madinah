@@ -147,6 +147,7 @@ void main(){
     let cardTimer = 0;
     w.say = (title, text, opt) => {
       opt = opt || {};
+      delete w.ui.card.dataset.discovery;
       w.ui.cardTitle.textContent = title || '';
       w.ui.cardText.innerHTML = text || '';
       w.ui.cardAr.textContent = opt.ar || '';
@@ -160,14 +161,16 @@ void main(){
     /* ---------- the station's activity: one game-like goal, tracked on screen ---------- */
     const Q = { title: '', total: 0, n: 0, done: false };
     w.activity = (title, total, step) => {
+      w.immersion?.reveal(12);
       Object.assign(Q, { title, total: total || 0, n: 0, done: false });
       layer.querySelector('.wq-title').textContent = title;
       w.step(step || '');
       layer.querySelector('.w-quest').classList.add('show');
       w.progress(0);
     };
-    w.step = text => { layer.querySelector('.wq-step').textContent = text || ''; };
+    w.step = text => { const el = layer.querySelector('.wq-step'); if (el.textContent !== (text || '')) w.immersion?.reveal(); el.textContent = text || ''; };
     w.progress = (n, step) => {
+      if (n !== Q.n) w.immersion?.reveal();
       Q.n = n; if (step != null) w.step(step);
       const k = Q.total ? U.clamp(n / Q.total) : 0;
       layer.querySelector('.wq-bar i').style.width = `${k * 100}%`;
@@ -179,6 +182,7 @@ void main(){
       const d = layer.querySelector('.w-done');
       layer.querySelector('.wd-title').textContent = message || Q.title;
       d.classList.add('show'); setTimeout(() => d.classList.remove('show'), 5200);
+      w.immersion?.reveal(30);
       layer.querySelector('.w-quest').classList.add('complete');
       SND.glow(env.bus, 196, { gain: 0.06, dur: 6 }); SND.bell(env.bus, 587.33, { gain: 0.05, delay: 0.3 }); SND.bell(env.bus, 783.99, { gain: 0.05, delay: 0.6 });
       env.complete();
@@ -288,15 +292,20 @@ void main(){
 
     /* ---------- discoveries: optional places to find across a large scene ---------- */
     const Dsc = { list: [], found: 0 };
+    w.discoveryPlaces = Dsc.list;
     w.discover = d => {
       const pos = new T.Vector3(...d.pos);
+      const noteKey = d.key || d.title || 'place-' + Dsc.list.length;
       const mote = KIT.glow(w, d.color || 0xfff0c8, d.size || 1.6, 0.9);
       mote.position.copy(pos); mote.userData.dynamic = true; scene.add(mote);
       const it = w.interact({
         key: 'disc-' + Dsc.list.length, pos, r: d.r || 3.2, once: true, label: d.label || 'Look closer',
         onUse: () => {
+          if (it.found) return;
           Dsc.found++; it.found = true;
+          if (window.IMMERSION) IMMERSION.remember(env.stage.id, noteKey, d);
           w.say(d.title, d.text, { ar: d.ar, ms: d.ms || 11000 });
+          w.ui.card.dataset.discovery = 'true';
           SND.bell(env.bus, 880, { gain: 0.035 }); SND.bell(env.bus, 1174.66, { gain: 0.03, delay: 0.25 });
           updDisc();
           d.onFind && d.onFind(w, d);
@@ -304,6 +313,7 @@ void main(){
         },
       });
       Dsc.list.push({ d, it, mote });
+      if (window.IMMERSION?.has(env.stage.id, noteKey)) { it.found = true; it.done = true; Dsc.found++; mote.material.opacity = .12; IMMERSION.remember(env.stage.id, noteKey, d); }
       updDisc();
       return it;
     };
@@ -580,6 +590,7 @@ void main(){
         L.target.position.set(px, 0, pz); L.position.set(px + w._shadow.off.x, w._shadow.off.y, pz + w._shadow.off.z);
       }
       camera.position.set(w.pos.x, w.y + w.eye + Math.abs(Math.sin(w.bob)) * amp - amp * 0.5, w.pos.z);
+      if (w.immersion && !w.immersion.reduced && IMMERSION.quiet() && w.moving < .15) camera.position.y += Math.sin(w.time * .85) * .009;
       camera.rotation.set(w.pitch, w.yaw, Math.sin(w.bob) * amp * 0.12);
 
       // what is in reach?
@@ -613,6 +624,7 @@ void main(){
     const maxPR = Math.min(env.dpr, o.pixelRatio || profile.pixelRatio);
     let pr = maxPR, frames = 0, acc = 0, lastT = 0, cool = 0, lastShadow = 0;
     w.render = () => {
+      w.immersion?.update();
       if (w.skyMesh) w.skyMesh.position.copy(camera.position);
       renderer.shadowMap.autoUpdate = false;
       if (w.time - lastShadow > (profile.name === 'detail' ? 0 : 0.1) || !lastShadow) {
@@ -648,6 +660,7 @@ void main(){
 
     w.dispose = () => {
       w.dead = true;
+      w.immersion?.dispose();
       document.removeEventListener('pointerlockchange', onLock);
       try { if (document.pointerLockElement) document.exitPointerLock(); } catch (_) {}
       clearTimeout(cardTimer);
@@ -683,6 +696,7 @@ void main(){
         else if (this.shots) this.w.cinematic(this.shots(env, this.w).map(([p, l]) => ({ p, l })), this.shotDur || 9.5);
         else this.w.autoCinematic(this.intro || {});
       }
+      if (this.w && window.IMMERSION) IMMERSION.attach(this.w);
     };
     // stations name themselves with a string `key`; here that name must not shadow the key handler
     const id = def.key; delete def.key;

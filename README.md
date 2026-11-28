@@ -170,3 +170,13 @@ Entrance films play once per station by default. Replay one from Your visit, cho
 The map now names each station's activity, and the control hints use more readable type. The terrain's walking surface stays the same across quality settings, including Hira's narrow ledges.
 
 Additional checks: `tools/qa/rendering.js` covers stable walking surfaces, texture reuse, scenery bounds, late asset disposal and adaptive resolution. `tools/qa/visit-experience.js` covers preferences, pause, replay and resume. `tools/qa/performance.js` measures three fixed views with a GPU readback after each render; compare its counts and timings on the same device. Set `SIRAH_BASE_URL` to use a server other than `http://localhost:8765` for any QA tool.
+
+### Immersive view and field notes
+
+Immersive view shows the guides at arrival and when an objective changes, then lets the landscape fill the screen. Tap **Show guides** or press **G** to bring them back. **Your visit → On-screen guides → Always visible** keeps them on screen. Captions, interaction prompts and touch controls stay available; completed activities keep the Continue controls visible. The railway retains H for its whistle.
+
+A small layer of drifting dust or pollen takes its colour and motion from the scene: cool night air, warm halls, dawn, desert and gardens. It uses one point draw and 24 particles in Smooth, 44 in Auto, or 72 in Detail; it hides in aerial views and films and respects reduced motion. Nearby unfound discoveries have a gentle positional sung cue that yields to the spoken guide. All new melody is wordless voice.
+
+Discoveries are automatically kept in **Field notes**, accessible from the notebook button, the home screen or the map. The notebook copies existing discovery text and Arabic quotations, links to the station's sources, restores found places on later visits, and pauses the activity while reading. Notes stay in this browser on this device. Updated station wording refreshes a remembered note when revisited.
+
+Run `node tools/qa/immersion.js` with the local server running for discovery persistence, duplicate protection, guide reveal, directional cues, narration handoff, railway keys, mobile notebook bounds and reduced-motion checks.

@@ -197,7 +197,7 @@
   function afterFilm(s, fn, ms) {
     return setTimeout(function check() {
       if (E.cur !== s) return;
-      if (document.hidden || window.EXPERIENCE?.isOpen || window.SOURCES?.isOpen) { setTimeout(check, 250); return; }
+      if (document.hidden || window.EXPERIENCE?.isOpen || window.SOURCES?.isOpen || window.IMMERSION?.isReading) { setTimeout(check, 250); return; }
       if (s.w && (s.w.filmS || s.w.cine)) { s._waited = true; setTimeout(check, 400); return; }
       if (s._waited && !s._grace) { s._grace = true; setTimeout(check, 900); return; }
       s._waited = s._grace = false;
@@ -267,7 +267,7 @@
   let last = performance.now();
   function frame(now) {
     const elapsed = Math.max(0, Math.min(0.2, (now - last) / 1000)); last = now;
-    const paused = document.hidden || window.EXPERIENCE?.isOpen || window.SOURCES?.isOpen;
+    const paused = document.hidden || window.EXPERIENCE?.isOpen || window.SOURCES?.isOpen || window.IMMERSION?.isReading;
     const dt = paused ? 0 : elapsed;
     E.t += dt;
     if (E.cur && E.env && !paused) {
@@ -304,6 +304,8 @@
 
     addEventListener('keydown', e => {
       if (window.EXPERIENCE?.isOpen || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+      if (window.IMMERSION?.isReading) return;
+      if ((e.key === 'g' || e.key === 'G') && E.cur?.w?.immersion) { E.cur.w.immersion.reveal(14); return; }
       if ($('hud').hidden || (window.SOURCES && SOURCES.isOpen)) return;
       const cap = E.cur && E.cur.captureKeys;
       if (cap && /^(Arrow|w$|a$|s$|d$|W$|A$|S$|D$| $|Shift)/.test(e.key)) { e.preventDefault(); E.cur.key && E.cur.key(E.env, e); return; }

@@ -36,7 +36,7 @@
     document.getElementById('src-close').focus();
     S.isOpen = true;
   };
-  S.close = function () { document.getElementById('sources').hidden = true; S.isOpen = false; };
+  S.close = function () { document.getElementById('sources').hidden = true; S.isOpen = false; document.dispatchEvent(new Event('sirah:sources-closed')); };
 
   document.addEventListener('DOMContentLoaded', () => {
     const d = document.getElementById('sources'); if (!d) return;

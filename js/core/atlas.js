@@ -236,7 +236,7 @@
     const loop = now => {
       if (!A.open) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (!document.hidden && !window.EXPERIENCE?.isOpen && !window.SOURCES?.isOpen) tick(dt, now / 1000);
+      if (!document.hidden && !window.EXPERIENCE?.isOpen && !window.SOURCES?.isOpen && !window.IMMERSION?.isReading) tick(dt, now / 1000);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);

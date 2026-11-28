@@ -40,6 +40,7 @@
     <button id="begin" class="ghost begin-start" type="button">Begin at the beginning: the Ka‘bah, c. 605 CE</button>
     <p class="intro-note">Best with headphones · Mouse, touch or keyboard · Walk the 3D scenes with WASD and E</p>
     <button class="ghost visit-link" type="button" data-visit-options>Your visit · display and narration</button>
+    <button class="ghost visit-link" type="button" data-fieldnotes>Your field notes</button>
   </div>
 </div>
 
@@ -53,6 +54,7 @@
     <div class="hud-tools">
       <button class="tool" type="button" data-visit-options aria-label="Display, films and narration options" title="Options"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.5"/><path d="M8 3v6M16 9v6M10 15v6" stroke="currentColor" stroke-width="3"/></svg></button>
       <button id="btn-map" class="tool voice" type="button" aria-label="Open the map" title="Map"><span>Map</span></button>
+      <button class="tool" type="button" data-fieldnotes aria-label="Open field notes" title="Field notes"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
       <button id="btn-voice" class="tool voice" type="button" aria-label="Narration language: English" title="Narration: English / Arabic / off (N)"><span id="voice-label">EN</span></button>
       <button id="btn-sound" class="tool" type="button" aria-pressed="true" aria-label="Mute sound" title="Sound (M)">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path class="ico-on" d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z" fill="currentColor"/><path class="ico-off" d="M4 9v6h4l5 4V5L8 9H4zm12.6 3 2.7-2.7-1.1-1.1-2.7 2.7-2.7-2.7-1.1 1.1 2.7 2.7-2.7 2.7 1.1 1.1 2.7-2.7 2.7 2.7 1.1-1.1z" fill="currentColor"/></svg>
@@ -129,6 +131,7 @@
     <p class="atlas-listhead">Stations</p>
     <ol id="atlas-list" class="atlas-list"></ol>
     <p class="atlas-help">Drag to turn · scroll or pinch to zoom · right-drag to pan</p>
+    <button class="ghost notes-map-link" type="button" data-fieldnotes>Field notes</button>
   </nav>
   <section id="atlas-card" class="atlas-card" hidden aria-live="polite">
     <button id="ac-close" class="ac-close" type="button" aria-label="Close">×</button>
@@ -168,6 +171,7 @@
 <script src="js/vendor/GLTFLoader.js"></script>
 <script src="js/vendor/RGBELoader.js"></script>
 <script src="js/core/photo.js"></script>
+<script src="js/core/immersion.js"></script>
 <script src="js/core/atlas.js"></script>
 <script src="js/stages/01-kabah.js"></script>
 <script src="js/stages/02-hira.js"></script>

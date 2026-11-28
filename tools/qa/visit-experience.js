@@ -42,7 +42,7 @@ try{
  await page.setViewportSize({width:390,height:844});
  const mobile=await page.locator('#visit-options').boundingBox();assert(mobile.x>=0&&mobile.x+mobile.width<=390);
  await page.screenshot({path:dir+'/options-mobile.png'});
- await page.locator('.options-close').click();
+ await page.locator('#visit-options .options-close').click();
  await page.screenshot({path:dir+'/return-mobile.png'});
  await page.locator('#resume-visit').click();await page.waitForFunction(()=>!!ENGINE.cur?.w&&!ENGINE.cur.w.filmS);
  assert.equal(await page.evaluate(()=>ENGINE.cur.id),'kabah');
