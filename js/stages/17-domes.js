@@ -63,8 +63,9 @@
       const sun = this.sun = new T.DirectionalLight(0xfff2de, 2.0); sun.position.copy(SUN).multiplyScalar(90); S.add(sun);
       S.add(new T.HemisphereLight(0xfff0dc, 0x6a3a2a, PHOTO.enabled ? 0.14 : 0.45));
       w.followShadow(sun, 42, 2048); sun.shadow.bias = -0.0004;
-      PHOTO.sky(w, 'kloofendal_43d_clear_puresky', { sun, rotation: SKY_ROT, intensity: 0.45, haze: '#d8d0c4', horizon: 0.4, ground: '#d8d0c4', bounce: 0.6 });
-      this.post = w.post({ bloom: 0.55, threshold: 0.8, rays: { strength: 0.25, dir: SUN.toArray() }, vignette: 0.35, grain: 0.025, lift: [0.01, 0.008, 0.0], gain: [1.02, 1.0, 0.97] });
+      PHOTO.sky(w, 'kloofendal_43d_clear_puresky', { sun, rotation: SKY_ROT, intensity: 0.32, gain: 0.88, haze: '#adbccc', horizon: 0.25, ground: '#c3b8a6', bounce: 0.4 });
+      // Reserve bloom for the beams and lamps; broad marble highlights need texture.
+      this.post = w.post({ bloom: 0.22, threshold: 0.9, rays: { strength: 0.12, dir: SUN.toArray() }, vignette: 0.3, grain: 0.018, lift: [0.004, 0.004, 0.0], gain: [1.0, 1.0, 0.99] });
       // warm lamps near the courts
       this.lamps = [[-33, 7, 30], [27, 7, 30], [-3, 7, -21], [-3, 7, 9]].map(p => { const L = new T.PointLight(0xffd6a0, 0.9, 34, 2); L.position.set(...p); S.add(L); return L; });
 
@@ -111,8 +112,9 @@
 
       /* ---------- the floor, the plaza and the city around ---------- */
       const ter = SCAPE.terrain(w, { size: 1800, seg: 120, height: (x, z) => U.smooth(600, 850, Math.hypot(x, z)) * (SCAPE.ridge(x * 0.003, z * 0.003, 4) * 120) - 0.02,
-        colors: { low: '#d9d2c6', high: '#d2cabd', rock: '#8a7466', dark: '#6a5a50' }, tex: 'gravel', photo: { ground: 'marble_01', rock: 'rock_face_03', normal: 0.5 }, rep: 0.2, rockRep: 0.03 });
+        colors: { low: '#bab4aa', high: '#c5beb2', rock: '#8a7466', dark: '#6a5a50' }, tex: 'gravel', photo: { ground: 'marble_01', rock: 'rock_face_03', normal: 0.5 }, rep: 0.2, rockRep: 0.03 });
       w.ground = () => 0;
+      SCAPE.courtyardPaving(w, 420);
       SCAPE.horizon(w, { haze: '#d8d0c4', layers: [{ r: 1100, h: 70, color: '#8a6c5a', seed: 4 }, { r: 1400, h: 120, color: '#a08a7c', seed: 9 }] });
       const fl = new T.Mesh(new T.PlaneGeometry(HALF * 2, HALF * 2).rotateX(-Math.PI / 2), M.floor); fl.position.y = 0.01; fl.receiveShadow = true; S.add(fl);
       // carpets in every bay, leaving marble aisles along the columns

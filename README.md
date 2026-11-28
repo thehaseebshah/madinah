@@ -74,7 +74,7 @@ Hadith numbers follow sunnah.com numbering. Each was checked against the text an
 - **The Farewell Sermon:** “Have I conveyed?” and “let those present tell those absent” are attributed to the sermon at Mina; the scene says so.
 - **The conquest:** “Go, you are free” has a weak chain and is labelled as tradition.
 
-There are 91 graded claims across the 24 stations.
+There are 194 graded claims across the 24 stations. The 103 claims added in the latest station rebuild still need a source-by-source external audit before wider sharing.
 
 The data lives in `js/data/sources.verified.json`. After editing it, run `node tools/build-sources.js`.
 
@@ -145,3 +145,18 @@ To produce a single shareable HTML file (narration audio stays in `audio/`, phot
 ```bash
 node tools/build-single.js dist/sirah.html
 ```
+
+## Verification
+
+With the server running on port 8765 and Playwright installed:
+
+```bash
+node tools/qa/regression-all24.js /tmp/sirah-regression
+node tools/qa/endings.js /tmp/sirah-endings
+node tools/qa/endings.js /tmp/sirah-endings-photo '?q=low'
+node tools/qa/station-shots.js /tmp/sirah-shots domes,rawdah,city
+```
+
+Create the station-shot output directory first. The QA scripts use Playwright's Chromium, fall back to `/usr/bin/chromium`, or accept `CHROMIUM_PATH=/path/to/chromium`.
+
+The ending check steers the full Night Journey and starts Hira at its summit checkpoint; it checks both endings and replay, not Hira's complete climb. See [the continuation QA notes](docs/QA-2026-11-28.md) for verification limits and remaining work.

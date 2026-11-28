@@ -418,7 +418,7 @@
       w.ui.layer.appendChild(veil); this.veil = veil;
 
       /* ---------- the climber ---------- */
-      Object.assign(this, { vy: 0, air: false, coyote: 0, jumpQ: 0, mantle: null, cp: 0, sec: 0, phase: 'climb', revT: 0, land: 0, fovK: 0, gustT: 7, gust: 0, gustDir: 1, stepAcc: 0, respawnT: 0, prevSpace: false, part: -1, fell: 0 });
+      Object.assign(this, { done: false, holdJump: false, vy: 0, air: false, coyote: 0, jumpQ: 0, mantle: null, cp: 0, sec: 0, phase: 'climb', revT: 0, land: 0, fovK: 0, gustT: 7, gust: 0, gustDir: 1, stepAcc: 0, respawnT: 0, prevSpace: false, part: -1, fell: 0 });
       this.vel = new T.Vector2();
       w.mode = (dt) => this.climb(env, dt);
       this.setPart(0);

@@ -1,9 +1,9 @@
-const { chromium } = require('playwright');
+const { launch } = require('./browser');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DIR = process.argv[2], ids = process.argv[3].split(','), query = process.argv[4] || '';
 (async () => {
   for (const id of ids) {
-    const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
+    const b = await launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
     const p = await b.newPage({ viewport: { width: 960, height: 600 } });
     p.setDefaultTimeout(600000);
     const errs = [];

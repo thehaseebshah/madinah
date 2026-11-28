@@ -1,10 +1,10 @@
 // Random-input soak: skip the film, then play 120 simulated seconds with random keys, clicks and drags.
-const { chromium } = require('playwright');
+const { launch } = require('./browser');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ids = process.argv[2].split(','), query = process.argv[3] || '';
 (async () => {
   for (const id of ids) {
-    const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--mute-audio'] });
+    const b = await launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--mute-audio'] });
     const p = await b.newPage({ viewport: { width: 960, height: 600 } });
     p.setDefaultTimeout(600000);
     const errs = [];

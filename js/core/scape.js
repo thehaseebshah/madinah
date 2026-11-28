@@ -560,7 +560,17 @@
       }
       return result;
     }
-    if (kind === 'block') list.forEach(it => { it.ry = o.angle || 0; });
+    if (kind === 'block') {
+      // Three silhouettes share the same facade and floor scale. Keep each
+      // family instanced, including its podium, setbacks and roof screens.
+      list.forEach(it => { it.ry = o.angle || 0; });
+      const material = o.material || S.blockMat(o);
+      for (let v = 0; v < 3; v++) {
+        const sub = list.filter((_, i) => i % 3 === v);
+        if (sub.length) result.meshes.push(...instance(w, buildKind(w, kind, { ...o, material, variant: v }, r), sub, o, r, kind, ground));
+      }
+      return result;
+    }
     result.meshes = instance(w, buildKind(w, kind, o, r), list, o, r, kind, ground);
     return result;
   };
@@ -618,6 +628,22 @@
     const ring = new T.Mesh(new T.RingGeometry(inner, outer + 90, 96, 1), new T.MeshStandardMaterial({ color: o.street || '#9a958c', roughness: 0.96 }));
     ring.rotation.x = -Math.PI / 2; ring.scale.y = 1 / sq; ring.position.y = o.y == null ? 0.04 : o.y; ring.receiveShadow = true; w.scene.add(ring);
     return { meshes: res.meshes, list: res.list, mat, ring };
+  };
+  // Decorative inlays over the scanned marble. The hall floors sit above this
+  // thin overlay; the marks carry no collision or gameplay meaning.
+  S.courtyardPaving = (w, size) => {
+    const map = w.tex(512, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.strokeStyle = '#8e8373'; g.lineWidth = 5; g.strokeRect(2.5, 2.5, s - 5, s - 5);
+      g.strokeStyle = '#a99c88'; g.lineWidth = 2; g.strokeRect(15, 15, s - 30, s - 30);
+      g.strokeStyle = 'rgba(112,104,94,.45)'; g.lineWidth = 1;
+      for (let k = 1; k < 8; k++) { const t = k * s / 8; g.beginPath(); g.moveTo(t, 16); g.lineTo(t, s - 16); g.moveTo(16, t); g.lineTo(s - 16, t); g.stroke(); }
+      g.save(); g.translate(s / 2, s / 2); g.strokeStyle = '#998970'; g.lineWidth = 3; U.star8(g, 0, 0, 48, 0.7); g.stroke(); g.restore();
+    }, [size / 24, size / 24]);
+    const mat = new T.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const mesh = new T.Mesh(new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2), mat);
+    mesh.position.y = 0.005; mesh.receiveShadow = true; w.scene.add(mesh);
+    return mesh;
   };
   function instance(w, defs, list, o, r, kind, ground) {
     const meshes = defs.map(d => {
@@ -695,8 +721,22 @@
         // a modern building: a box with a roof parapet and plant rooms; the windows are drawn in the
         // shader in world space, so every floor is the same height whatever the size of the block
         const gs = [], box = (sx, sy, sz, x, y, z) => { const g = new T.BoxGeometry(sx, sy, sz); g.translate(x, y, z); gs.push(g); };
-        box(1, 0.94, 1, 0, 0.47, 0); box(1.02, 0.02, 1.02, 0, 0.95, 0); box(0.9, 0.04, 0.9, 0, 0.98, 0);
-        box(0.22, 0.07, 0.3, -0.2, 1.0, 0.1); box(0.3, 0.05, 0.16, 0.22, 0.99, -0.24);
+        box(1, 0.18, 1, 0, 0.09, 0); box(1.04, 0.025, 1.04, 0, 0.19, 0);
+        if (o.variant === 1) {
+          // Paired wings and a recessed centre, with a deep entrance canopy.
+          box(0.35, 0.76, 0.84, -0.3, 0.58, 0); box(0.35, 0.76, 0.84, 0.3, 0.58, 0);
+          box(0.26, 0.63, 0.56, 0, 0.515, -0.1); box(0.42, 0.035, 0.22, 0, 0.23, 0.47);
+          box(0.4, 0.04, 0.9, -0.3, 0.97, 0); box(0.4, 0.04, 0.9, 0.3, 0.97, 0);
+        } else if (o.variant === 2) {
+          // A stepped tower and recessed crown above its broad podium.
+          box(0.84, 0.5, 0.82, 0, 0.45, 0); box(0.66, 0.23, 0.66, 0, 0.815, -0.03);
+          box(0.9, 0.03, 0.88, 0, 0.7, 0); box(0.72, 0.035, 0.72, 0, 0.94, -0.03);
+          box(0.46, 0.07, 0.45, 0, 0.99, -0.03);
+        } else {
+          box(0.82, 0.73, 0.86, 0, 0.565, 0);
+          for (const x of [-0.38, 0, 0.38]) box(0.055, 0.77, 0.91, x, 0.585, 0);
+          box(0.94, 0.04, 0.96, 0, 0.97, 0); box(0.64, 0.06, 0.62, 0, 1.02, 0);
+        }
         return [{ geo: S.merge(gs), mat: o.material || S.blockMat(o), cast: true, color: o.color || '#e6ddcf',
           sx: rr => 0.7 + rr() * 0.7, sy: rr => 0.5 + rr() * 0.6, sz: rr => 0.7 + rr() * 0.7 }];
       }
