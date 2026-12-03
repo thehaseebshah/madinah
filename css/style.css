@@ -293,8 +293,12 @@ button:focus-visible { outline: 1px solid var(--sand); outline-offset: 3px; }
 .caption.show { opacity: 1; transform: translate(-50%, 0); }
 .caption.ar { font-family: var(--f-naskh); font-size: 1.22rem; line-height: 1.7; }
 @media (max-width: 720px) { .caption { bottom: calc(env(safe-area-inset-bottom, 0px) + 168px); font-size: .92rem; } .caption.ar { font-size: 1.08rem; } }
-/* between phone and wide desktop the story card sits beside the caption: keep the caption clear of it */
-@media (min-width: 721px) and (max-width: 1700px) { .caption { left: calc(50% + 135px); max-width: min(46rem, calc(100vw - 590px)); } }
+/* Share the available width with the story card, including just above the
+   phone breakpoint, where a fixed 590px reserve made captions a tall sliver. */
+@media (min-width: 721px) and (max-width: 1700px) {
+  .caption { left: auto; right: calc(var(--gut-r) + 8px); max-width: min(46rem, calc(50vw - 32px)); transform: translateY(8px); }
+  .caption.show { transform: translateY(0); }
+}
 
 /* ---------- Choosing a city ---------- */
 .worlds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; width: min(100%, 44rem); margin-top: 6px; animation: rise 2.4s .8s cubic-bezier(.2,.7,.2,1) both; }
@@ -476,3 +480,99 @@ button:focus-visible { outline: 1px solid var(--sand); outline-offset: 3px; }
 body.filming #story, body.filming #hint, body.filming #caption, body.filming .titlecard { opacity: 0 !important; pointer-events: none; transition: opacity .6s; }
 body.filming #hud { opacity: .28; transition: opacity .8s; }
 body.filming #hud:hover { opacity: 1; }
+
+/* A calmer return visit and preferences available from every part of the journey. */
+.intro { transition-duration: .55s; }
+.intro-ar, .intro-en, .intro-sub, .intro-note, .worlds { animation-duration: .7s; animation-delay: .08s; }
+.begin { animation: glow 3.2s ease-in-out infinite; }
+.hint { font-family: var(--f-body); letter-spacing: .025em; text-transform: none; font-size: .82rem; line-height: 1.45; }
+.resume-visit {
+  display: grid; gap: 4px; width: min(100%, 44rem); padding: 12px 20px;
+  text-align: left; color: var(--ivory); background: rgba(34,66,55,.45);
+  border: 1px solid rgba(143,195,163,.4); border-radius: 4px 16px 4px 16px; cursor: pointer;
+}
+.resume-visit > span { color: #bad8c7; font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; }
+.resume-visit strong { font: 400 1.15rem var(--f-display); }
+.resume-visit small { color: var(--mist); font-size: .76rem; }
+.visit-link { padding: 7px 12px; font-size: .72rem; }
+.visit-options {
+  width: min(32rem, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
+  padding: 26px; color: var(--ivory); background: #101923; border: 1px solid var(--hair);
+  border-radius: 6px 24px 6px 24px; box-shadow: 0 24px 100px rgba(0,0,0,.65);
+  font-family: var(--f-body);
+}
+.visit-options::backdrop { background: rgba(3,7,14,.78); }
+.options-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.options-heading .eyebrow { font-size: .66rem; margin: 0 0 5px; }
+.options-heading h2 { font: 400 2rem var(--f-display); margin: 0; }
+.options-close { background: none; color: var(--ivory); border: 0; font-size: 1.7rem; cursor: pointer; padding: 0 4px; }
+.visit-options label { display: block; margin: 18px 0 7px; font-size: .98rem; }
+.visit-options select { width: 100%; padding: 11px 10px; background: #192633; color: var(--ivory); border: 1px solid var(--hair); border-radius: 5px; font: inherit; font-size: .9rem; }
+.options-note, .options-controls { color: var(--mist); font-size: .82rem; line-height: 1.6; margin: 10px 0 0; }
+.options-controls { border-top: 1px solid var(--hair); padding-top: 15px; margin-top: 22px; }
+.options-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
+.options-actions button { font-size: .7rem; padding: 11px 13px; }
+.options-actions button:disabled { opacity: .35; cursor: default; }
+.w-skip { pointer-events: none; border: 1px solid var(--hair); border-radius: 20px; background: rgba(6,9,20,.75); padding: 10px 15px; color: var(--ivory); cursor: pointer; visibility: hidden; }
+.w-layer.cine .w-skip { visibility: visible; pointer-events: auto; }
+@media (max-width: 720px) {
+  .intro-inner { padding-top: 25px; padding-bottom: 25px; }
+  .resume-visit { padding: 10px 14px; }
+  .visit-options { padding: 20px; }
+  .hud-tools { gap: 5px; }
+  .hint { font-size: .76rem; letter-spacing: .02em; max-width: calc(100vw - 48px); border-radius: 14px; }
+  .caption { bottom: calc(env(safe-area-inset-bottom, 0px) + 232px); }
+  .tool.voice { padding: 0 10px; }
+  #btn-full { display: none; }
+  .w-quest { top: calc(env(safe-area-inset-top, 0px) + 104px); }
+  .atlas-actions { flex-wrap: wrap; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* The landscape takes the foreground; help remains one tap away. */
+body.immersion-quiet .hud-top { transition: opacity .7s; }
+body.immersion-quiet:not(.immersion-reveal) .hud-top { opacity: .72; }
+body.immersion-quiet:not(.immersion-reveal) .hud-top:hover,
+body.immersion-quiet:not(.immersion-reveal) .hud-top:focus-within { opacity: 1; }
+body.immersion-quiet:not(.immersion-reveal) #progress,
+body.immersion-quiet:not(.immersion-reveal) #story,
+body.immersion-quiet:not(.immersion-reveal) #hint,
+body.immersion-quiet:not(.immersion-reveal) .hud-bottom .nav,
+body.immersion-quiet:not(.immersion-reveal) .w-quest { opacity: 0; visibility: hidden; pointer-events: none; }
+body.immersion-quiet:not(.immersion-reveal) .hud-bottom button { pointer-events: none; }
+.w-guides {
+  position: absolute; left: calc(var(--gut) + 8px); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  padding: 10px 15px; border: 1px solid rgba(217,187,133,.25); border-radius: 24px;
+  font: 400 .76rem var(--f-display); color: var(--ivory); background: rgba(6,9,20,.5);
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s; cursor: pointer;
+}
+body.immersion-quiet:not(.immersion-reveal):not(.filming) .w-guides { opacity: .8; visibility: visible; pointer-events: auto; }
+.w-guides:hover, .w-guides:focus-visible { background: rgba(23,34,42,.9); }
+.w-card[data-discovery="true"] { border-left: 2px solid rgba(217,187,133,.7); background: rgba(6,9,20,.82); }
+.w-card[data-discovery="true"]::after { content: 'Saved to your field notes'; display: block; margin-top: 12px; color: var(--sand); font-size: .72rem; letter-spacing: .04em; }
+.field-notes {
+  width: min(42rem, calc(100vw - 32px)); max-height: calc(100dvh - 40px); padding: 28px;
+  background: #101923; color: var(--ivory); border: 1px solid var(--hair); border-radius: 6px 24px 6px 24px;
+  font-family: var(--f-body); box-shadow: 0 24px 100px rgba(0,0,0,.65); overflow: auto;
+}
+.field-notes::backdrop { background: rgba(3,7,14,.82); }
+.notes-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.notes-heading .eyebrow { font-size: .64rem; }
+.notes-heading h2 { margin: 7px 0 0; font: 400 2rem var(--f-display); }
+.notes-intro { color: var(--mist); line-height: 1.6; font-size: .9rem; margin: 18px 0 24px; }
+.notes-list { display: grid; gap: 24px; }
+.field-note { border-top: 1px solid var(--hair); padding-top: 19px; }
+.field-note .note-place { color: var(--sand); font-size: .7rem; letter-spacing: .09em; text-transform: uppercase; margin: 0 0 6px; }
+.field-note h3 { font: 400 1.3rem var(--f-display); margin: 0 0 10px; color: #fff4dc; }
+.field-note p { color: var(--mist); font-size: .94rem; line-height: 1.7; margin: 0 0 10px; }
+.field-note .note-ar { font: 1.15rem/1.8 var(--f-naskh); color: var(--sand); }
+.notes-map-link { padding: 7px 12px; font-size: .68rem; margin-top: 8px; }
+@media (max-width: 720px) {
+  #btn-voice { display: none; }
+  .field-notes { padding: 20px; }
+  .field-note p { font-size: .9rem; }
+}
+body.immersion-quiet.immersion-complete:not(.immersion-reveal) .hud-bottom .nav { opacity: 1; visibility: visible; pointer-events: auto; }
+body.immersion-quiet.immersion-complete:not(.immersion-reveal) .hud-bottom .nav button { pointer-events: auto; }

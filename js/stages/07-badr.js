@@ -92,6 +92,7 @@
   function cullable(w, res, list) {
     const fix = () => res.meshes.forEach(m => {
       if (!m.isInstancedMesh || !m.count) return;
+      if (m.userData.scatterBounds) { list.push(m); return; }
       const m4 = new T.Matrix4(), p = new T.Vector3(), c = new T.Vector3(); let sMax = 0, r = 0;
       for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, m4); c.add(p.setFromMatrixPosition(m4)); }
       c.divideScalar(m.count);

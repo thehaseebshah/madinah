@@ -151,27 +151,42 @@
     const parts = sentences(text);
     const file = `audio/narration/${lang}/${key}.mp3`;
     const a = new Audio();
-    let fellBack = false;
-    const fallback = () => { if (fellBack || token !== N.token) return; fellBack = true; N.audio = null; speakParts(parts, lang, token); };
+    // Own the media while it is loading, so stop() can cancel pending playback too.
+    N.audio = a;
+    let fellBack = false, started = false;
+    const active = () => token === N.token && !fellBack && N.audio === a;
+    const fallback = () => {
+      if (!active()) return;
+      fellBack = true;
+      // Abandon the recording before starting speech. Late metadata or a late
+      // play() resolution must never bring it back alongside the device voice.
+      a.pause(); a.removeAttribute('src'); a.load();
+      N.audio = null;
+      speakParts(parts, lang, token);
+    };
     a.preload = 'auto';
     a.addEventListener('error', fallback);
     a.addEventListener('loadedmetadata', () => {
-      if (token !== N.token) return;
+      if (!active() || started) return;
+      started = true;
       // spread the captions across the recording in proportion to sentence length
       const total = parts.reduce((s, p) => s + p.length, 0);
       let at = 0; const marks = parts.map(p => { const m = at; at += p.length / total; return m; });
       const tick = () => {
-        if (token !== N.token || !N.audio) return;
+        if (!active()) return;
         const k = a.currentTime / (a.duration || 1);
         let i = 0; while (i + 1 < marks.length && k >= marks[i + 1]) i++;
         caption(parts[i], lang);
         if (!a.ended) requestAnimationFrame(tick);
       };
-      a.play().then(() => { duck(true); N.audio = a; tick(); }).catch(fallback);
+      a.play().then(() => {
+        if (!active()) { a.pause(); return; }
+        duck(true); tick();
+      }).catch(fallback);
     });
-    a.addEventListener('ended', () => { if (token === N.token) { caption(null); duck(false); N.audio = null; } });
+    a.addEventListener('ended', () => { if (active()) { caption(null); duck(false); N.audio = null; } });
     a.src = file;
-    setTimeout(() => { if (!N.audio && !fellBack && token === N.token && a.readyState < 1) fallback(); }, 1500);
+    setTimeout(() => { if (active() && a.readyState < 1) fallback(); }, 1500);
   };
 
   function speakParts(parts, lang, token) {

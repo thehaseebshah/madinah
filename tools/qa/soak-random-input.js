@@ -1,17 +1,18 @@
 // Random-input soak: skip the film, then play 120 simulated seconds with random keys, clicks and drags.
-const { chromium } = require('playwright');
+const { launch } = require('./browser');
+const BASE = process.env.SIRAH_BASE_URL || 'http://localhost:8765';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ids = process.argv[2].split(','), query = process.argv[3] || '';
 (async () => {
   for (const id of ids) {
-    const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--mute-audio'] });
+    const b = await launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--mute-audio'] });
     const p = await b.newPage({ viewport: { width: 960, height: 600 } });
     p.setDefaultTimeout(600000);
     const errs = [];
     p.on('pageerror', e => errs.push('PAGE ' + e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' | ').replace(/http:\/\/localhost:\d+\//g, '')));
     p.on('console', m => { const t = m.text(); if (m.type() === 'error' && !/GPU stall|ReadPixels|404/.test(t)) errs.push('console ' + t.slice(0, 200)); });
     try {
-      await p.goto(`http://localhost:8765/index.html${query}`, { timeout: 300000 }); await sleep(400);
+      await p.goto(`${BASE}/index.html${query}`, { timeout: 300000 }); await sleep(400);
       await p.evaluate(() => { window.FIXEDRES = 1; window.NOPOST = 1; });
       await p.evaluate(() => document.getElementById('begin').click()); await sleep(1200);
       await p.evaluate(id => {

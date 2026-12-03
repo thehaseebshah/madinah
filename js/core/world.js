@@ -48,8 +48,9 @@ void main(){
   function create(env, o) {
     o = o || {};
     const canvas = env.canvas3d();
-    const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(env.dpr, o.pixelRatio || 1.5));
+    const profile = window.EXPERIENCE ? EXPERIENCE.profile() : { name: 'detail', quality: 1, pixelRatio: 1.5, shadowSize: 2048, post: 2 };
+    const renderer = new T.WebGLRenderer({ canvas, antialias: profile.post === 2, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(env.dpr, o.pixelRatio || profile.pixelRatio));
     renderer.setSize(env.w, env.h, false);
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -72,7 +73,8 @@ void main(){
     };
     w.y = w.ground(w.pos.x, w.pos.z);
     // 1 on a desktop, lower on phones and small machines: scatter counts and shadow sizes scale with it
-    w.quality = /[?&]q=low/.test(location.search) ? 0.5 : (matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4) ? 0.55 : 1;
+    w.profile = profile;
+    w.quality = profile.quality;
     w.ticks = [];
     w.tick = fn => { w.ticks.push(fn); return fn; };
 
@@ -132,7 +134,7 @@ void main(){
       <div class="w-quest" aria-live="polite"><p class="wq-kicker">Activity</p><p class="wq-title"></p><p class="wq-step"></p><div class="wq-bar"><i></i></div><p class="wq-disc"></p></div>
       <div class="w-done" aria-live="assertive"><p class="wd-kicker">Activity complete</p><p class="wd-title"></p></div>
       <div class="w-bars" aria-hidden="true"><i></i><i></i></div>
-      <p class="w-skip">Press any key to skip</p>
+      <button class="w-skip" type="button">Skip film <span aria-hidden="true">→</span></button>
       <div class="w-fade" aria-hidden="true"></div>
       <div class="w-titlecard" aria-hidden="true"><p class="wt-ar" lang="ar" dir="rtl"></p><h2 class="wt-en"></h2><p class="wt-era"></p></div>
       <p class="w-sub" aria-live="polite"><span class="ws-en"></span><span class="ws-ar" lang="ar" dir="rtl"></span></p>
@@ -145,6 +147,7 @@ void main(){
     let cardTimer = 0;
     w.say = (title, text, opt) => {
       opt = opt || {};
+      delete w.ui.card.dataset.discovery;
       w.ui.cardTitle.textContent = title || '';
       w.ui.cardText.innerHTML = text || '';
       w.ui.cardAr.textContent = opt.ar || '';
@@ -158,14 +161,16 @@ void main(){
     /* ---------- the station's activity: one game-like goal, tracked on screen ---------- */
     const Q = { title: '', total: 0, n: 0, done: false };
     w.activity = (title, total, step) => {
+      w.immersion?.reveal(12);
       Object.assign(Q, { title, total: total || 0, n: 0, done: false });
       layer.querySelector('.wq-title').textContent = title;
       w.step(step || '');
       layer.querySelector('.w-quest').classList.add('show');
       w.progress(0);
     };
-    w.step = text => { layer.querySelector('.wq-step').textContent = text || ''; };
+    w.step = text => { const el = layer.querySelector('.wq-step'); if (el.textContent !== (text || '')) w.immersion?.reveal(); el.textContent = text || ''; };
     w.progress = (n, step) => {
+      if (n !== Q.n) w.immersion?.reveal();
       Q.n = n; if (step != null) w.step(step);
       const k = Q.total ? U.clamp(n / Q.total) : 0;
       layer.querySelector('.wq-bar i').style.width = `${k * 100}%`;
@@ -177,6 +182,7 @@ void main(){
       const d = layer.querySelector('.w-done');
       layer.querySelector('.wd-title').textContent = message || Q.title;
       d.classList.add('show'); setTimeout(() => d.classList.remove('show'), 5200);
+      w.immersion?.reveal(30);
       layer.querySelector('.w-quest').classList.add('complete');
       SND.glow(env.bus, 196, { gain: 0.06, dur: 6 }); SND.bell(env.bus, 587.33, { gain: 0.05, delay: 0.3 }); SND.bell(env.bus, 783.99, { gain: 0.05, delay: 0.6 });
       env.complete();
@@ -250,6 +256,7 @@ void main(){
       camera.fov = o.fov || 68; camera.updateProjectionMatrix();
       layer.classList.remove('film'); document.body.classList.remove('filming');
       endCinematic();
+      if (window.EXPERIENCE) EXPERIENCE.sawFilm(env.stage.id);
     }
     const ez = { inout: U.ease, linear: x => x, in: x => x * x * x, out: U.easeOut, glide: x => x * x * (3 - 2 * x) };
     function filmStep(dt) {
@@ -281,18 +288,24 @@ void main(){
       if (F.t >= s.dur) nextShot();
     }
     w.skipFilm = () => { if (w.filmS) endFilm(true); };
+    layer.querySelector('.w-skip').addEventListener('click', e => { e.stopPropagation(); if (w.filmS) w.skipFilm(); else w.skipCinematic(); });
 
     /* ---------- discoveries: optional places to find across a large scene ---------- */
     const Dsc = { list: [], found: 0 };
+    w.discoveryPlaces = Dsc.list;
     w.discover = d => {
       const pos = new T.Vector3(...d.pos);
+      const noteKey = d.key || d.title || 'place-' + Dsc.list.length;
       const mote = KIT.glow(w, d.color || 0xfff0c8, d.size || 1.6, 0.9);
       mote.position.copy(pos); mote.userData.dynamic = true; scene.add(mote);
       const it = w.interact({
         key: 'disc-' + Dsc.list.length, pos, r: d.r || 3.2, once: true, label: d.label || 'Look closer',
         onUse: () => {
+          if (it.found) return;
           Dsc.found++; it.found = true;
+          if (window.IMMERSION) IMMERSION.remember(env.stage.id, noteKey, d);
           w.say(d.title, d.text, { ar: d.ar, ms: d.ms || 11000 });
+          w.ui.card.dataset.discovery = 'true';
           SND.bell(env.bus, 880, { gain: 0.035 }); SND.bell(env.bus, 1174.66, { gain: 0.03, delay: 0.25 });
           updDisc();
           d.onFind && d.onFind(w, d);
@@ -300,6 +313,7 @@ void main(){
         },
       });
       Dsc.list.push({ d, it, mote });
+      if (window.IMMERSION?.has(env.stage.id, noteKey)) { it.found = true; it.done = true; Dsc.found++; mote.material.opacity = .12; IMMERSION.remember(env.stage.id, noteKey, d); }
       updDisc();
       return it;
     };
@@ -467,7 +481,8 @@ void main(){
     /* A sun or moon whose shadow camera travels with the walker: crisp shadows nearby at any scene size. */
     w.followShadow = (light, size, mapSize) => {
       light.castShadow = true; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-      light.shadow.mapSize.set(mapSize || 2048, mapSize || 2048);
+      const resolution = Math.min(mapSize || 2048, profile.shadowSize);
+      light.shadow.mapSize.set(resolution, resolution);
       const c = light.shadow.camera; c.left = c.bottom = -size; c.right = c.top = size; c.near = 0.5; c.far = size * 6; c.updateProjectionMatrix();
       light.shadow.bias = -0.0006; light.shadow.normalBias = 0.04;
       const off = light.position.clone().normalize().multiplyScalar(size * 2.5);
@@ -575,6 +590,7 @@ void main(){
         L.target.position.set(px, 0, pz); L.position.set(px + w._shadow.off.x, w._shadow.off.y, pz + w._shadow.off.z);
       }
       camera.position.set(w.pos.x, w.y + w.eye + Math.abs(Math.sin(w.bob)) * amp - amp * 0.5, w.pos.z);
+      if (w.immersion && !w.immersion.reduced && IMMERSION.quiet() && w.moving < .15) camera.position.y += Math.sin(w.time * .85) * .009;
       camera.rotation.set(w.pitch, w.yaw, Math.sin(w.bob) * amp * 0.12);
 
       // what is in reach?
@@ -605,20 +621,26 @@ void main(){
       } else { w.ui.prompt.classList.remove('show'); w.ui.ebtn.classList.remove('show'); }
     };
     // the sky dome travels with the camera, so high cinematic shots never leave it
-    const maxPR = Math.min(env.dpr, o.pixelRatio || 1.5);
-    let pr = maxPR, frames = 0, acc = 0, lastT = 0, cool = 0;
+    const maxPR = Math.min(env.dpr, o.pixelRatio || profile.pixelRatio);
+    let pr = maxPR, frames = 0, acc = 0, lastT = 0, cool = 0, lastShadow = 0;
     w.render = () => {
+      w.immersion?.update();
       if (w.skyMesh) w.skyMesh.position.copy(camera.position);
+      renderer.shadowMap.autoUpdate = false;
+      if (w.time - lastShadow > (profile.name === 'detail' ? 0 : 0.1) || !lastShadow) {
+        renderer.shadowMap.needsUpdate = true; lastShadow = w.time || 0.001;
+      }
       if (w._post && w._post.enabled) w._post.render(); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
       // adaptive resolution: hold the frame rate by trading pixels when a scene is heavy
       const now = performance.now();
       if (lastT && !window.FIXEDRES) {
-        acc += Math.min(now - lastT, 100); frames++;
-        if (frames >= 45 && now > cool) {
+        acc += now - lastT; frames++;
+        // React within a few slow frames instead of waiting 45 of them.
+        if ((frames >= 8 || acc > 800) && now > cool) {
           const ms = acc / frames; frames = 0; acc = 0;
           let np = pr;
-          if (ms > 30 && pr > 0.6) np = Math.max(0.6, pr - 0.15); else if (ms < 17 && pr < maxPR) np = Math.min(maxPR, pr + 0.1);
-          if (np !== pr) { pr = np; renderer.setPixelRatio(pr); renderer.setSize(env.w, env.h, false); w._post && w._post.resize(); cool = now + 1500; }
+          if (ms > 35 && pr > 0.5) np = Math.max(0.5, pr * (ms > 80 ? 0.65 : 0.85)); else if (ms < 18 && pr < maxPR) np = Math.min(maxPR, pr + 0.05);
+          if (np !== pr) { const reducing = np < pr; pr = np; renderer.setPixelRatio(pr); renderer.setSize(env.w, env.h, false); w._post && w._post.resize(); cool = now + (reducing ? 600 : 2500); }
         }
       }
       lastT = now;
@@ -638,6 +660,7 @@ void main(){
 
     w.dispose = () => {
       w.dead = true;
+      w.immersion?.dispose();
       document.removeEventListener('pointerlockchange', onLock);
       try { if (document.pointerLockElement) document.exitPointerLock(); } catch (_) {}
       clearTimeout(cardTimer);
@@ -666,10 +689,14 @@ void main(){
       enter.call(this, env);
       if (this.w && !this.w.cine && this.cinematic !== false) {
         // a station may script its own entrance as a list of camera shots
-        if (this.film) this.w.film(this.film(env, this.w), Object.assign({ title: this.title, arabic: this.arabic, era: this.era }, this.filmOpts || {}));
+        if (this.film) {
+          this.w.film(this.film(env, this.w), Object.assign({ title: this.title, arabic: this.arabic, era: this.era }, this.filmOpts || {}));
+          if (window.EXPERIENCE && !EXPERIENCE.shouldPlayFilm(this.id)) this.w.skipFilm();
+        }
         else if (this.shots) this.w.cinematic(this.shots(env, this.w).map(([p, l]) => ({ p, l })), this.shotDur || 9.5);
         else this.w.autoCinematic(this.intro || {});
       }
+      if (this.w && window.IMMERSION) IMMERSION.attach(this.w);
     };
     // stations name themselves with a string `key`; here that name must not shadow the key handler
     const id = def.key; delete def.key;

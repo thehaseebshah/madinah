@@ -451,7 +451,7 @@
       window.addEventListener('pointermove', this._move);
 
       /* ---------- the flight state ---------- */
-      Object.assign(this, { rail: 'earth', s: 0, v: 30, ox: 0, oy: 0, vx: 0, vy: 0, heaven: -1, hits: 0, chain: 0, phase: 'fly', finT: 0, part: 0, gathered: 0, lastYaw: w.yaw, lastPitch: w.pitch, slip: 0, dragV: null });
+      Object.assign(this, { rail: 'earth', s: 0, v: 30, ox: 0, oy: 0, vx: 0, vy: 0, heaven: -1, hits: 0, chain: 0, phase: 'fly', finT: 0, _finFrom: null, tSurge: false, tSlow: false, drag: null, part: 0, gathered: 0, lastYaw: w.yaw, lastPitch: w.pitch, slip: 0, dragV: null });
       this.inHeaven = new Array(7).fill(0);
       w.activity('Part 1 of 3 · The night journey', 8, 'Fly through the rings of light toward al-Aqsa');
       w.mode = (dt) => this.fly(env, dt);
@@ -528,12 +528,13 @@
     },
     showHeaven(k, force) {
       this.domes.forEach((d, i) => { const on = i === k; d.dome.visible = on; d.floor.visible = k >= 0 && (on || i === k + 1); d.orn.visible = on; d.motes.pts.visible = on; });
-      const sky = k >= 0 || force;
+      // -1 is the earthly journey; -2 is the finale beyond the seven gates.
+      const sky = k >= 0 || k === -2 || force;
       const skies = this.w.scene.children.filter(o => o.renderOrder === -10);
       skies.forEach(o => { o.visible = !sky && (o === this.w.skyMesh); });
-      this.earthObjs.forEach(o => { o.visible = !(k >= 0); });
-      this.cres.visible = k < 0;
-      if (this.w.scene.fog) this.w.scene.fog.density = k >= 0 ? 0.0 : 0.0007;
+      this.earthObjs.forEach(o => { o.visible = !sky; });
+      this.cres.visible = !sky;
+      if (this.w.scene.fog) this.w.scene.fog.density = sky ? 0.0 : 0.0007;
     },
     fly(env, dt) {
       const w = this.w, c = w.camera; dt = Math.min(dt, 0.05);

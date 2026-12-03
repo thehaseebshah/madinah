@@ -42,12 +42,16 @@
 
   P.texture = (w, id, map, opts) => {
     opts = opts || {};
+    const cache = w.photoTextures || (w.photoTextures = new Map());
+    const key = id + '/' + map + '/' + (opts.rep || [1, 1]).join(',');
+    if (cache.has(key)) return cache.get(key);
     const t = new T.Texture();
+    cache.set(key, t);
     t.wrapS = t.wrapT = T.RepeatWrapping;
-    t.anisotropy = Math.min(8, w.renderer.capabilities.getMaxAnisotropy());
+    t.anisotropy = Math.min(w.profile?.name === 'detail' ? 8 : 2, w.renderer.capabilities.getMaxAnisotropy());
     t.encoding = map === 'diff' ? T.sRGBEncoding : T.LinearEncoding;
     if (opts.rep) t.repeat.set(opts.rep[0], opts.rep[1]);
-    t.ready = P.enabled ? image(`${P.base}tex/${id}/${map}.jpg`).then(im => { t.image = im; t.needsUpdate = true; t._avg = P.avg(im); return t; }) : Promise.reject(new Error('photo assets disabled'));
+    t.ready = P.enabled ? image(`${P.base}tex/${id}/${map}.jpg`).then(im => { if (w.dead) return t; t.image = im; t.needsUpdate = true; t._avg = P.avg(im); return t; }) : Promise.reject(new Error('photo assets disabled'));
     t.ready.catch(() => {});
     return t;
   };
@@ -59,13 +63,15 @@
     if (o.fallback) m.map = o.fallback;
     if (!P.enabled) { if (!o.fallback && o.fallbackColor) m.color.set(o.fallbackColor); return m; }
     const rep = o.rep || [1, 1];
-    const diff = P.texture(w, id, 'diff', { rep }), nor = P.texture(w, id, 'nor', { rep }), arm = P.texture(w, id, 'arm', { rep });
-    diff.ready.then(() => { m.map = diff; m.needsUpdate = true; }).catch(() => {});
+    const diff = P.texture(w, id, 'diff', { rep });
+    const nor = !o.triplanar && w.profile?.name !== 'smooth' ? P.texture(w, id, 'nor', { rep }) : null;
+    const arm = !o.triplanar ? P.texture(w, id, 'arm', { rep }) : null;
+    diff.ready.then(() => { if (!w.dead) { m.map = diff; m.needsUpdate = true; } }).catch(() => {});
     if (!o.triplanar) {
-      nor.ready.then(() => { m.normalMap = nor; m.normalScale.set(o.normal || 1, -(o.normal || 1)); m.needsUpdate = true; }).catch(() => {});
-      arm.ready.then(() => { m.roughnessMap = arm; m.needsUpdate = true; }).catch(() => {});
+      nor && nor.ready.then(() => { if (!w.dead) { m.normalMap = nor; m.normalScale.set(o.normal || 1, -(o.normal || 1)); m.needsUpdate = true; } }).catch(() => {});
+      arm && arm.ready.then(() => { if (!w.dead) { m.roughnessMap = arm; m.needsUpdate = true; } }).catch(() => {});
     } else if (window.SCAPE) SCAPE.triplanar(m, o.triplanar);
-    m.ready = Promise.all([diff.ready, nor.ready, arm.ready]).catch(() => {});
+    m.ready = Promise.all([diff.ready, nor?.ready, arm?.ready]).catch(() => {});
     return m;
   };
 
@@ -191,6 +197,7 @@
   }
   // every mesh baked into its own geometry in model space, resting on y = 0 and centred
   P.model = (w, id, lod) => gltf(lod && P.lods.has(id) ? id + '.lod' : id).then(g => {
+    if (w.dead) return { parts: [], size: new T.Vector3(), variants: [] };
     const root = g.scene; root.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(root), size = box.getSize(new T.Vector3()), ctr = box.getCenter(new T.Vector3());
     const parts = [];
@@ -238,6 +245,7 @@
     const s = o.s || 1, pos = o.pos || [0, 0, 0];
     g.position.set(pos[0], pos[1] != null ? pos[1] : w.ground(pos[0], pos[2]), pos[2]); g.rotation.y = o.ry || 0; g.scale.setScalar(s);
     return P.model(w, id).then(({ parts, size }) => {
+      if (w.dead) return g;
       parts.forEach(p => { const m = new T.Mesh(p.geo, p.mat); m.castShadow = o.cast !== false; m.receiveShadow = true; g.add(m); });
       if (o.collide) w.addCircle(g.position.x, g.position.z, Math.max(size.x, size.z) * 0.45 * s);
       return g;

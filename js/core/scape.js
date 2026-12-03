@@ -372,11 +372,24 @@
           colors: { low, high, rock, wet }, tex: 'sand'|'dune'|'gravel', rockTex: 'granite'|'lava', rep, rockRep }
      Returns { mesh, ground(x,z), slope(x,z) }. ground() follows the triangles exactly. */
   S.terrain = (w, o) => {
-    const size = o.size || 800, seg = Math.round((o.seg || 256) * (w.quality < 1 ? 0.75 : 1));
+    const size = o.size || 800, referenceSeg = o.seg || 256;
+    const seg = o.fixedResolution ? referenceSeg : Math.max(24, Math.round(referenceSeg * w.quality));
     const cx = o.cx || 0, cz = o.cz || 0, H = o.height;
     const n1 = seg + 1, step = size / seg, x0 = cx - size / 2, z0 = cz - size / 2;
+    // Keep the walking surface independent of display quality. Rendering can
+    // sample fewer vertices without moving a shelf, prop or collision surface.
+    const rn = referenceSeg + 1, referenceStep = size / referenceSeg;
+    const reference = new Float32Array(rn * rn);
+    for (let j = 0; j < rn; j++) for (let i = 0; i < rn; i++) reference[j * rn + i] = H(x0 + i * referenceStep, z0 + j * referenceStep);
+    const ground = (x, z) => {
+      const fx = (x - x0) / referenceStep, fz = (z - z0) / referenceStep;
+      if (fx < 0 || fz < 0 || fx > referenceSeg || fz > referenceSeg) return H(x, z);
+      const i = Math.min(referenceSeg - 1, Math.floor(fx)), j = Math.min(referenceSeg - 1, Math.floor(fz)), u = fx - i, v = fz - j;
+      const a = reference[j * rn + i], b = reference[(j + 1) * rn + i], c = reference[(j + 1) * rn + i + 1], d = reference[j * rn + i + 1];
+      return u + v <= 1 ? a + (d - a) * u + (b - a) * v : c + (b - c) * (1 - u) + (d - c) * (1 - v);
+    };
     const hs = new Float32Array(n1 * n1);
-    for (let j = 0; j < n1; j++) for (let i = 0; i < n1; i++) hs[j * n1 + i] = H(x0 + i * step, z0 + j * step);
+    for (let j = 0; j < n1; j++) for (let i = 0; i < n1; i++) hs[j * n1 + i] = ground(x0 + i * step, z0 + j * step);
     const geo = new T.PlaneGeometry(size, size, seg, seg); geo.rotateX(-Math.PI / 2); geo.translate(cx, 0, cz);
     const p = geo.attributes.position;
     for (let k = 0; k < p.count; k++) {
@@ -398,7 +411,11 @@
       let c = U.mix(cl, chi, U.clamp(macro * 1.3 - 0.15));
       c = U.mix(c, U.mix(cr, cd, U.clamp(S.fbm(x * 0.03 + 9, z * 0.03, 3) + 0.4)), rock);
       // a little ambient darkening in hollows
-      const hollow = U.clamp((H(x, z) - (H(x + 3, z) + H(x - 3, z) + H(x, z + 3) + H(x, z - 3)) / 4) * 0.4, -0.25, 0.15);
+      // Reuse the sampled field instead of calling expensive height functions
+      // five more times per vertex just to shade a hollow.
+      const ix = k % n1, iz = Math.floor(k / n1);
+      const at = (a, b) => hs[Math.max(0, Math.min(seg, b)) * n1 + Math.max(0, Math.min(seg, a))];
+      const hollow = U.clamp((y - (at(ix + 1, iz) + at(ix - 1, iz) + at(ix, iz + 1) + at(ix, iz - 1)) / 4) * 0.4, -0.25, 0.15);
       const sh = 1 + hollow;
       col[k * 3] = c[0] * sh; col[k * 3 + 1] = c[1] * sh; col[k * 3 + 2] = c[2] * sh;
       rk[k] = rock;
@@ -439,6 +456,7 @@
       const gd = PHOTO.texture(w, ph.ground, 'diff'), gn = PHOTO.texture(w, ph.ground, 'nor'), ga = PHOTO.texture(w, ph.ground, 'arm');
       const rd = ph.rock ? PHOTO.texture(w, ph.rock, 'diff') : null;
       Promise.all([gd.ready, gn.ready, ga.ready, rd ? rd.ready : null]).then(() => {
+        if (w.dead) return;
         mat.map = gd; mat.normalMap = gn; mat.normalScale.set(ph.normal || 1, -(ph.normal || 1)); mat.roughnessMap = ga;
         base._avg = gd._avg; if (rd) { mat.userData.rock = rd; }
         mat.needsUpdate = true;
@@ -449,13 +467,6 @@
     const mesh = new T.Mesh(geo, mat);
     mesh.receiveShadow = true; mesh.castShadow = !!o.castShadow;
     w.scene.add(mesh);
-    const ground = (x, z) => {
-      const fx = (x - x0) / step, fz = (z - z0) / step;
-      if (fx < 0 || fz < 0 || fx >= seg || fz >= seg) return H(x, z);
-      const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
-      const ha = hs[j * n1 + i], hb = hs[(j + 1) * n1 + i], hc = hs[(j + 1) * n1 + i + 1], hd = hs[j * n1 + i + 1];
-      return u + v <= 1 ? ha + (hd - ha) * u + (hb - ha) * v : hc + (hb - hc) * (1 - u) + (hd - hc) * (1 - v);
-    };
     const slope = (x, z) => { const e = 1; const dx = ground(x + e, z) - ground(x - e, z), dz = ground(x, z + e) - ground(x, z - e); return Math.hypot(dx, dz) / (2 * e); };
     return { mesh, ground, slope, size, cx, cz };
   };
@@ -502,7 +513,8 @@
      houses; details in result.details), block (modern buildings, see S.blockMat), model. */
   S.scatter = (w, o) => {
     const kind = o.kind || 'rock', r = U.seeded(o.seed || 7), q = o.exact ? 1 : (w.quality || 1);
-    const n = Math.max(1, Math.round((o.n || 100) * (kind === 'grass' || kind === 'pebble' ? q : Math.max(q, 0.7))));
+    // Explicit placements and collidable objects keep their gameplay layout.
+    const n = Math.max(1, Math.round((o.n || 100) * (o.collide ? 1 : q)));
     const ground = o.ground || w.ground;
     const pick = () => {
       if (o.points) return null;
@@ -530,6 +542,7 @@
       const fallback = () => { if (o.fallback) { const f = S.scatter(w, Object.assign({}, o, { kind: o.fallback, points: list.map(it => [it.x, it.z, it.s * (o.fallbackScale || 1)]), collide: false })); result.meshes.push(...f.meshes); } };
       if (!window.PHOTO || !PHOTO.enabled) { fallback(); return result; }
       result.ready = PHOTO.model(w, o.model, o.lod !== false).then(({ variants }) => {
+        if (w.dead) return result;
         // spread the instances across the variants of a scanned set
         const V = o.variant != null ? [variants[o.variant % variants.length]] : variants;
         V.forEach((parts, v) => {
@@ -560,7 +573,17 @@
       }
       return result;
     }
-    if (kind === 'block') list.forEach(it => { it.ry = o.angle || 0; });
+    if (kind === 'block') {
+      // Three silhouettes share the same facade and floor scale. Keep each
+      // family instanced, including its podium, setbacks and roof screens.
+      list.forEach(it => { it.ry = o.angle || 0; });
+      const material = o.material || S.blockMat(o);
+      for (let v = 0; v < 3; v++) {
+        const sub = list.filter((_, i) => i % 3 === v);
+        if (sub.length) result.meshes.push(...instance(w, buildKind(w, kind, { ...o, material, variant: v }, r), sub, o, r, kind, ground));
+      }
+      return result;
+    }
     result.meshes = instance(w, buildKind(w, kind, o, r), list, o, r, kind, ground);
     return result;
   };
@@ -619,7 +642,30 @@
     ring.rotation.x = -Math.PI / 2; ring.scale.y = 1 / sq; ring.position.y = o.y == null ? 0.04 : o.y; ring.receiveShadow = true; w.scene.add(ring);
     return { meshes: res.meshes, list: res.list, mat, ring };
   };
+  // Decorative inlays over the scanned marble. The hall floors sit above this
+  // thin overlay; the marks carry no collision or gameplay meaning.
+  S.courtyardPaving = (w, size) => {
+    const map = w.tex(512, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.strokeStyle = '#8e8373'; g.lineWidth = 5; g.strokeRect(2.5, 2.5, s - 5, s - 5);
+      g.strokeStyle = '#a99c88'; g.lineWidth = 2; g.strokeRect(15, 15, s - 30, s - 30);
+      g.strokeStyle = 'rgba(112,104,94,.45)'; g.lineWidth = 1;
+      for (let k = 1; k < 8; k++) { const t = k * s / 8; g.beginPath(); g.moveTo(t, 16); g.lineTo(t, s - 16); g.moveTo(16, t); g.lineTo(s - 16, t); g.stroke(); }
+      g.save(); g.translate(s / 2, s / 2); g.strokeStyle = '#998970'; g.lineWidth = 3; U.star8(g, 0, 0, 48, 0.7); g.stroke(); g.restore();
+    }, [size / 24, size / 24]);
+    const mat = new T.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const mesh = new T.Mesh(new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2), mat);
+    mesh.position.y = 0.005; mesh.receiveShadow = true; w.scene.add(mesh);
+    return mesh;
+  };
   function instance(w, defs, list, o, r, kind, ground) {
+    // Spatial batches let the camera and shadow pass skip off-screen scanned
+    // scenery. Mutable gameplay meshes keep their original instance indexing.
+    if (kind === 'model' && list.length > 80 && !o.chunked) {
+      const cells = new Map();
+      list.forEach(it => { const key = Math.floor(it.x / 160) + ',' + Math.floor(it.z / 160); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(it); });
+      return [...cells.values()].flatMap(sub => instance(w, defs, sub, { ...o, chunked: true }, r, kind, ground));
+    }
     const meshes = defs.map(d => {
       const im = new T.InstancedMesh(d.geo, d.mat, list.length);
       im.castShadow = o.castShadow != null ? o.castShadow : d.cast; im.receiveShadow = true;
@@ -657,7 +703,20 @@
         else w.addCircle(it.x, it.z, it.s * (o.collide === true ? (defs[0].radius || 0.8) : o.collide));
       }
     });
-    meshes.forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere && m.computeBoundingSphere(); m.frustumCulled = false; w.scene.add(m); });
+    meshes.forEach(m => {
+      m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      if (kind === 'model') {
+        const original = m.geometry; if (!original.boundingSphere) original.computeBoundingSphere();
+        // Cells share immutable GPU buffers while owning their culling bounds.
+        const geo = new T.BufferGeometry(); geo.setIndex(original.index);
+        Object.keys(original.attributes).forEach(key => geo.setAttribute(key, original.attributes[key]));
+        const bounds = new T.Box3(), sphere = new T.Sphere();
+        for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, m4); sphere.copy(original.boundingSphere).applyMatrix4(m4); bounds.expandByPoint(pos.copy(sphere.center).addScalar(sphere.radius)); bounds.expandByPoint(pos.copy(sphere.center).addScalar(-sphere.radius)); }
+        geo.boundingSphere = bounds.getBoundingSphere(new T.Sphere());
+        m.geometry = geo; m.frustumCulled = true; m.userData.scatterBounds = true;
+      } else m.frustumCulled = false;
+      w.scene.add(m);
+    });
     return meshes;
   }
   function buildKind(w, kind, o, r) {
@@ -695,8 +754,22 @@
         // a modern building: a box with a roof parapet and plant rooms; the windows are drawn in the
         // shader in world space, so every floor is the same height whatever the size of the block
         const gs = [], box = (sx, sy, sz, x, y, z) => { const g = new T.BoxGeometry(sx, sy, sz); g.translate(x, y, z); gs.push(g); };
-        box(1, 0.94, 1, 0, 0.47, 0); box(1.02, 0.02, 1.02, 0, 0.95, 0); box(0.9, 0.04, 0.9, 0, 0.98, 0);
-        box(0.22, 0.07, 0.3, -0.2, 1.0, 0.1); box(0.3, 0.05, 0.16, 0.22, 0.99, -0.24);
+        box(1, 0.18, 1, 0, 0.09, 0); box(1.04, 0.025, 1.04, 0, 0.19, 0);
+        if (o.variant === 1) {
+          // Paired wings and a recessed centre, with a deep entrance canopy.
+          box(0.35, 0.76, 0.84, -0.3, 0.58, 0); box(0.35, 0.76, 0.84, 0.3, 0.58, 0);
+          box(0.26, 0.63, 0.56, 0, 0.515, -0.1); box(0.42, 0.035, 0.22, 0, 0.23, 0.47);
+          box(0.4, 0.04, 0.9, -0.3, 0.97, 0); box(0.4, 0.04, 0.9, 0.3, 0.97, 0);
+        } else if (o.variant === 2) {
+          // A stepped tower and recessed crown above its broad podium.
+          box(0.84, 0.5, 0.82, 0, 0.45, 0); box(0.66, 0.23, 0.66, 0, 0.815, -0.03);
+          box(0.9, 0.03, 0.88, 0, 0.7, 0); box(0.72, 0.035, 0.72, 0, 0.94, -0.03);
+          box(0.46, 0.07, 0.45, 0, 0.99, -0.03);
+        } else {
+          box(0.82, 0.73, 0.86, 0, 0.565, 0);
+          for (const x of [-0.38, 0, 0.38]) box(0.055, 0.77, 0.91, x, 0.585, 0);
+          box(0.94, 0.04, 0.96, 0, 0.97, 0); box(0.64, 0.06, 0.62, 0, 1.02, 0);
+        }
         return [{ geo: S.merge(gs), mat: o.material || S.blockMat(o), cast: true, color: o.color || '#e6ddcf',
           sx: rr => 0.7 + rr() * 0.7, sy: rr => 0.5 + rr() * 0.6, sz: rr => 0.7 + rr() * 0.7 }];
       }
@@ -826,10 +899,11 @@
     o = o || {};
     const R = w.renderer;
     if (window.NOPOST || !R.capabilities.isWebGL2 && !R.extensions.get('OES_texture_half_float')) return null;
+    const tier = w.profile ? w.profile.post : 2;
     const size = new T.Vector2();
     const mk = (msaa) => {
       const opts = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, depthBuffer: !!msaa, stencilBuffer: false };
-      const rt = msaa && R.capabilities.isWebGL2 && T.WebGLMultisampleRenderTarget ? new T.WebGLMultisampleRenderTarget(1, 1, opts) : new T.WebGLRenderTarget(1, 1, opts);
+      const rt = msaa && tier === 2 && R.capabilities.isWebGL2 && T.WebGLMultisampleRenderTarget ? new T.WebGLMultisampleRenderTarget(1, 1, opts) : new T.WebGLRenderTarget(1, 1, opts);
       if (msaa && rt.isWebGLMultisampleRenderTarget) rt.samples = w.quality < 1 ? 2 : 4;
       return rt;
     };
@@ -840,7 +914,7 @@
     const sm = (frag, uni) => new T.ShaderMaterial({ vertexShader: QV, fragmentShader: frag, uniforms: uni, depthTest: false, depthWrite: false });
     const mBright = sm(BRIGHT, { tIn: { value: null }, uThr: { value: o.threshold == null ? 0.72 : o.threshold }, uKnee: { value: 0.25 } });
     const mBlur = sm(BLUR, { tIn: { value: null }, uDir: { value: new T.Vector2() } });
-    const ro = o.rays ? (typeof o.rays === 'object' ? o.rays : { strength: o.rays }) : null;
+    const ro = tier === 2 && o.rays ? (typeof o.rays === 'object' ? o.rays : { strength: o.rays }) : null;
     const mRays = sm(RAYS, { tIn: { value: null }, uSun: { value: new T.Vector2(0.5, 0.8) }, uVis: { value: 0 }, uDensity: { value: ro && ro.density || 0.85 }, uDecay: { value: ro && ro.decay || 0.965 } });
     const tint = new T.Color(o.tint || '#ffffff');
     const mComp = sm(COMP, {
@@ -851,6 +925,15 @@
       uLift: { value: new T.Vector3(...(o.lift || [0, 0, 0])) }, uGain: { value: new T.Vector3(...(o.gain || [1, 1, 1])) }, uTint: { value: new T.Vector3(tint.r, tint.g, tint.b) },
       uFade: { value: 0 }, uFadeCol: { value: new T.Vector3(0, 0, 0) },
     });
+    // Smooth retains colour grading, vignette and gameplay fades in one pass.
+    // Auto keeps a single bloom scale; Detail retains the full cinematic chain.
+    if (tier === 0) {
+      mComp.fragmentShader = COMP.replace('vec3 b = texture2D(tB1, vUv).rgb * 0.6 + texture2D(tB2, vUv).rgb * 0.8;', 'vec3 b = vec3(0.);')
+        .replace('c += texture2D(tRays, vUv).rgb * uRays;', '');
+    } else if (tier === 1) {
+      mComp.uniforms.tB2.value = rtA2.texture;
+      mComp.fragmentShader = COMP.replace('c += texture2D(tRays, vUv).rgb * uRays;', '');
+    }
     function resize() {
       R.getDrawingBufferSize(size);
       const W = Math.max(1, size.x), H = Math.max(1, size.y);
@@ -878,9 +961,8 @@
       },
       render() {
         R.setRenderTarget(rtS); R.render(w.scene, w.camera);
-        pass(mBright, rtBr);
-        blur(rtBr, rtA1, rtA2);
-        blur(rtA2, rtB1, rtB2);
+        if (tier > 0) { pass(mBright, rtBr); blur(rtBr, rtA1, rtA2); }
+        if (tier === 2) blur(rtA2, rtB1, rtB2);
         if (ro) {
           if (ro.pos) sunV.set(...ro.pos); else sunV.copy(w.camera.position).addScaledVector(new T.Vector3(...(ro.dir || [0, 1, 0])).normalize(), 500);
           const ahead = sunV.clone().sub(w.camera.position).normalize().dot(w.camera.getWorldDirection(fwdV));

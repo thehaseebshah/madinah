@@ -129,6 +129,7 @@
       SCAPE.terrain(w, { size: 1600, seg: 100, height: (x, z) => U.smooth(500, 800, Math.hypot(x, z)) * SCAPE.ridge(x * 0.003, z * 0.003, 4) * 110 - 0.03,
         colors: { low: '#e8e2d8', high: '#ded6ca', rock: '#5a4a40', dark: '#3a302a' }, photo: { ground: 'marble_01', rock: 'rock_face_03', normal: 0.4 }, rep: 0.22, rockRep: 0.03 });
       w.ground = () => 0;
+      SCAPE.courtyardPaving(w, 350);
       SCAPE.horizon(w, { haze: '#1a2030', layers: [{ r: 1000, h: 70, color: '#20242e', seed: 5 }, { r: 1300, h: 110, color: '#2a2e3a', seed: 6 }] });
 
       /* ---------- the hall: floor, carpets, columns, arches, painted domes ---------- */

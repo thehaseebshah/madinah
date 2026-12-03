@@ -74,7 +74,7 @@ Hadith numbers follow sunnah.com numbering. Each was checked against the text an
 - **The Farewell Sermon:** “Have I conveyed?” and “let those present tell those absent” are attributed to the sermon at Mina; the scene says so.
 - **The conquest:** “Go, you are free” has a weak chain and is labelled as tradition.
 
-There are 91 graded claims across the 24 stations.
+There are 194 graded claims across the 24 stations. The 103 claims added in the latest station rebuild still need a source-by-source external audit before wider sharing.
 
 The data lives in `js/data/sources.verified.json`. After editing it, run `node tools/build-sources.js`.
 
@@ -145,3 +145,38 @@ To produce a single shareable HTML file (narration audio stays in `audio/`, phot
 ```bash
 node tools/build-single.js dist/sirah.html
 ```
+
+## Verification
+
+With the server running on port 8765 and Playwright installed:
+
+```bash
+node tools/qa/regression-all24.js /tmp/sirah-regression
+node tools/qa/endings.js /tmp/sirah-endings
+node tools/qa/endings.js /tmp/sirah-endings-photo '?q=low'
+node tools/qa/station-shots.js /tmp/sirah-shots domes,rawdah,city
+```
+
+Create the station-shot output directory first. The QA scripts use Playwright's Chromium, fall back to `/usr/bin/chromium`, or accept `CHROMIUM_PATH=/path/to/chromium`.
+
+The ending check steers the full Night Journey and starts Hira at its summit checkpoint; it checks both endings and replay, not Hira's complete climb. See [the continuation QA notes](docs/QA-2026-11-28.md) for verification limits and remaining work.
+
+### A smoother visit
+
+Open **Your visit** on the home screen or map, or the sliders button in a station. **Auto** balances scenery and speed; **Smooth** uses lighter scenery, smaller shadows and fewer effects; **Detail** keeps the richest lighting. Changing detail restarts the current activity, while completed stations stay saved. `?q=low` selects Smooth and `?q=high` selects Detail.
+
+Entrance films play once per station by default. Replay one from Your visit, choose to see them every time, or go straight to the activity. The home screen remembers your last station on this device; resuming starts that activity again. Narration language is remembered too. Activities pause while options or sources are open, and when the tab is hidden.
+
+The map now names each station's activity, and the control hints use more readable type. The terrain's walking surface stays the same across quality settings, including Hira's narrow ledges.
+
+Additional checks: `tools/qa/rendering.js` covers stable walking surfaces, texture reuse, scenery bounds, late asset disposal and adaptive resolution. `tools/qa/visit-experience.js` covers preferences, pause, replay and resume. `tools/qa/performance.js` measures three fixed views with a GPU readback after each render; compare its counts and timings on the same device. Set `SIRAH_BASE_URL` to use a server other than `http://localhost:8765` for any QA tool.
+
+### Immersive view and field notes
+
+Immersive view shows the guides at arrival and when an objective changes, then lets the landscape fill the screen. Tap **Show guides** or press **G** to bring them back. **Your visit → On-screen guides → Always visible** keeps them on screen. Captions, interaction prompts and touch controls stay available; completed activities keep the Continue controls visible. The railway retains H for its whistle.
+
+A small layer of drifting dust or pollen takes its colour and motion from the scene: cool night air, warm halls, dawn, desert and gardens. It uses one point draw and 24 particles in Smooth, 44 in Auto, or 72 in Detail; it hides in aerial views and films and respects reduced motion. Nearby unfound discoveries have a gentle positional sung cue that yields to the spoken guide. All new melody is wordless voice.
+
+Discoveries are automatically kept in **Field notes**, accessible from the notebook button, the home screen or the map. The notebook copies existing discovery text and Arabic quotations, links to the station's sources, restores found places on later visits, and pauses the activity while reading. Notes stay in this browser on this device. Updated station wording refreshes a remembered note when revisited.
+
+Run `node tools/qa/immersion.js` with the local server running for discovery persistence, duplicate protection, guide reveal, directional cues, narration handoff, railway keys, mobile notebook bounds and reduced-motion checks.

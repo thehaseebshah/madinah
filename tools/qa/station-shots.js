@@ -1,16 +1,17 @@
-const { chromium } = require('playwright');
+const { launch } = require('./browser');
+const BASE = process.env.SIRAH_BASE_URL || 'http://localhost:8765';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DIR = process.argv[2], ids = process.argv[3].split(','), query = process.argv[4] || '';
 (async () => {
   for (const id of ids) {
-    const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
+    const b = await launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
     const p = await b.newPage({ viewport: { width: 960, height: 600 } });
     p.setDefaultTimeout(600000);
     const errs = [];
     p.on('pageerror', e => errs.push('PAGE ' + e.message));
     p.on('console', m => { const t = m.text(); if ((m.type() === 'error' || m.type() === 'warning') && !/GPU stall|ReadPixels|Automatic fallback/.test(t)) errs.push(m.type() + ' ' + t.slice(0, 200)); });
     try {
-      await p.goto(`http://localhost:8765/index.html${query}`, { timeout: 300000 }); await sleep(500);
+      await p.goto(`${BASE}/index.html${query}`, { timeout: 300000 }); await sleep(500);
       await p.evaluate(() => { window.FIXEDRES = 1; });
       await p.evaluate(() => document.getElementById('begin').click()); await sleep(1500);
       await p.evaluate(id => {

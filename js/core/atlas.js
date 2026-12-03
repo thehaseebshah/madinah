@@ -86,8 +86,9 @@
     const EX = world === 'makkah' ? 12 : 22; // vertical exaggeration, in scene units per km
     // a fresh canvas each time: the last map's WebGL context was released with its renderer
     const old = $('atlas-canvas'), canvas = old.cloneNode(false); old.replaceWith(canvas);
-    const renderer = new T.WebGLRenderer({ canvas, antialias: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    const profile = window.EXPERIENCE ? EXPERIENCE.profile() : { quality: 1, pixelRatio: 1.5, shadowSize: 2048, name: 'detail' };
+    const renderer = new T.WebGLRenderer({ canvas, antialias: profile.name === 'detail' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, profile.pixelRatio));
     renderer.setSize(innerWidth, innerHeight, false);
     renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -97,7 +98,7 @@
     const camera = new T.PerspectiveCamera(38, innerWidth / innerHeight, 0.5, 900);
 
     // relief
-    const segX = 220, segZ = Math.round(220 * F.sz / F.sx);
+    const segX = Math.round(220 * profile.quality), segZ = Math.max(24, Math.round(segX * F.sz / F.sx));
     const geo = new T.PlaneGeometry(F.sx, F.sz, segX, segZ); geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position, col = new Float32Array(p.count * 3);
     const hAt = (sx, sz) => { const kx = (sx / F.sx + 0.5) * F.kmX, ky = (0.5 - sz / F.sz) * F.kmZ; return ground(kx, ky); };
@@ -118,7 +119,7 @@
 
     scene.add(new T.HemisphereLight(0xdfe6ff, 0x3a2a20, 0.55));
     const sun = new T.DirectionalLight(0xffe0b0, 2.2); sun.position.set(-60, 70, 40); sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 260 }); sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.mapSize.set(profile.shadowSize, profile.shadowSize); Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 260 }); sun.shadow.camera.updateProjectionMatrix();
     scene.add(sun);
 
     const ys = (lat, lon) => { const [x, z] = F.xz(lat, lon); return new T.Vector3(x, hAt(x, z)[0] * EX, z); };
@@ -165,14 +166,14 @@
       const st = ENGINE.byId(s.id); if (!st) return '';
       const done = opts.completed && opts.completed.has(s.id);
       return `<li><button type="button" class="atlas-item${done ? ' done' : ''}" data-id="${s.id}">
-        <span class="ai-num">${i + 1}</span><span class="ai-text"><span class="ai-title">${st.title}</span><span class="ai-year">${s.year} · ${s.kind}</span></span>${done ? '<span class="ai-done" aria-label="visited">✓</span>' : ''}</button></li>`;
+        <span class="ai-num">${i + 1}</span><span class="ai-text"><span class="ai-title">${st.title}</span><span class="ai-year">${s.year} · ${window.EXPERIENCE?.activities[s.id] || s.kind}</span></span>${done ? '<span class="ai-done" aria-label="completed">✓</span>' : ''}</button></li>`;
     }).join('');
   }
   function select(id, fly) {
     sel = id;
     const s = SIRAH.stations.find(x => x.id === id), st = ENGINE.byId(id); if (!s || !st) return;
     const idx = SIRAH.stations.filter(x => x.world === A.world).indexOf(s) + 1;
-    $('ac-num').textContent = `Station ${idx} · ${s.year} · ${s.kind === '3D' ? 'walkable 3D' : 'interactive scene'}`;
+    $('ac-num').textContent = `Station ${idx} · ${s.year} · ${window.EXPERIENCE?.activities[id] || 'Explore'}`;
     $('ac-ar').textContent = st.arabic; $('ac-title').textContent = st.title; $('ac-blurb').textContent = s.blurb;
     const src = window.SOURCES && SOURCES.summary(id);
     $('ac-src').innerHTML = src || '';
@@ -191,8 +192,15 @@
     $('atlas-ar').textContent = W.ar; $('atlas-name').textContent = W.name; $('atlas-span').textContent = W.span; $('atlas-blurb').textContent = W.blurb;
     $('atlas-switch-label').textContent = SIRAH.worlds[other].name.replace(/^al-/, '');
     $('atlas-list').innerHTML = listHtml(world);
+    const stations = SIRAH.stations.filter(s => s.world === world);
+    const complete = stations.filter(s => opts.completed?.has(s.id)).length;
+    document.querySelector('.atlas-listhead').textContent = `Stations · ${complete} of ${stations.length} complete`;
     $('atlas-card').hidden = true;
     S = build(world);
+    // The relief and its sun are static; rotating the view does not require
+    // drawing the entire map into a shadow texture again.
+    S.renderer.shadowMap.autoUpdate = false;
+    S.renderer.shadowMap.needsUpdate = true;
     Object.assign(cam, { az: -0.35, pol: 1.05, dist: 175, taz: -0.25, tpol: 0.92, tdist: world === 'makkah' ? 150 : 135, tx: 0, tz: 0, ttx: 0, ttz: 0, idle: 0 });
     // pin badges and landmark labels
     const layer = $('atlas-pins'); layer.innerHTML = '';
@@ -228,7 +236,7 @@
     const loop = now => {
       if (!A.open) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      tick(dt, now / 1000);
+      if (!document.hidden && !window.EXPERIENCE?.isOpen && !window.SOURCES?.isOpen && !window.IMMERSION?.isReading) tick(dt, now / 1000);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
